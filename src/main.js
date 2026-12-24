@@ -71,7 +71,7 @@ function on(n,d){ if(!hero||!world) return; const x=sim.x,y=groundY(sim.s)+sim.h
     case 'leaveWall': hero.play('jump',.08,1.0); audio.play('jump',{v:.6}); break;
     case 'rope': hero.play('swing',.1,.62); audio.play('rope',{v:1}); hint0(); if(!store.get('col_rel')){ ui.hint({act:'up',text:'Swipe up at the end of the swing for a bonus'}); } break;
     case 'release': hero.play('jump2',.1,.9); audio.play('jump',{v:.8,r:.85}); if(d){ store.set('col_rel','1'); audio.play('win',{v:.25,r:1.6}); slow=.55; } hint0(); break;
-    case 'coin': { const h=groundY(d.s)+d.h; fx.coin(d.x,h,-d.s); coinRun=(t-coinT<.45)?Math.min(12,coinRun+1):0; coinT=t; audio.play('coin',{v:.33,r:1+coinRun*.045}); break; }
+    case 'coin': { const h=groundY(d.s)+d.h; fx.coin(d.x,h,-d.s); coinRun=(t-coinT<.45)?Math.min(12,coinRun+1):0; coinT=t; audio.play('coin',{v:.5,r:.94+coinRun*.04}); break; }
     case 'bonus': ui.pop(d.label,d.p); break; case 'mult': $('mult').textContent='x'+d; $('mult').classList.add('on','pop'); setTimeout(()=>$('mult').classList.remove('pop'),160); break;
     case 'hint': if((lvOf(LV.id).wins||0)<2) ui.hint(d); break; case 'input': if(ui.hintTo&&ui.hintTo-t<2.1) hint0(); break;
     case 'stumble': audio.play('hit',{v:.6,r:1.2}); fx.shake(.35); fx.puff(x,y+.6,z-.5,8); $('mult').classList.remove('on'); break;
