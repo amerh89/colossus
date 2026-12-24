@@ -31,6 +31,6 @@ export class Giant{
     const hx=m.lanes.reduce((a,b)=>a+b,0)/m.lanes.length*LANE, hy=groundY(m.s), hz=-m.s; const [bx,by]=bendAt(hz); const tgt=new T.Vector3(hx+bx,hy+by,hz); const up=new T.Vector3(hx+52,hy+118,hz-34);
     const a=m.t; let k; if(a<1) { const u=(a-.25)/.75; k=1-u*u*u*u; } else if(a<1.45) k=0; else { const u=Math.min(1,(a-1.45)/1.0); k=u*u; }
     F.position.copy(tgt).lerp(up,k); const dir=new T.Vector3(46,95,-40).normalize(); F.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir); F.scale.setScalar(.82); }
-  arm(sim,dt,t){ const A=this.w.arm; A.visible=true; let r; const a=sim.armT; if(a<0) r=1.18+Math.sin(t*.7)*.03; else if(a<.5) r=1.18+.12*Math.sin(a/.5*Math.PI*.5); else if(a<1.55){ const u=(a-.5)/1.05; r=1.3*(1-Math.pow(u,2.4)); } else { const u=a-1.55; r=Math.max(0,Math.exp(-u*5)*.02*Math.abs(Math.sin(u*14))); } A.rotation.x=-r; this.armR=r; }
+  arm(sim,dt,t){ const A=this.w.arm; A.visible=true; let r; const a=sim.armT; if(a<0) r=1.18+Math.sin(t*.7)*.03; else if(a<.5) r=1.18+.12*Math.sin(a/.5*Math.PI*.5); else if(a<1.55){ const u=(a-.5)/1.05; r=1.3*(1-Math.pow(u,2.4)); } else { const u=a-1.55; r=Math.max(0,Math.exp(-u*5)*.02*Math.abs(Math.sin(u*14))); } A.rotation.set(-r,0,Math.min(.42,r*.36),'ZXY'); A.position.x=9*Math.min(1,r); }
 }
 const near01=m=>(m&&m.t>.3&&m.t<2.4)?.001:1;
