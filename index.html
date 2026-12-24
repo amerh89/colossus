@@ -10,7 +10,7 @@
 <canvas id="c"></canvas>
 <div id="vig"></div><div id="flash"></div>
 <div id="hud" class="off">
-  <div class="tl"><div id="score">0</div><div class="coins"><i class="coin"></i><span id="coins">0</span><b id="mult">x1</b></div></div>
+  <div class="tl"><div id="score">0</div><div class="coins"><i class="coin"></i><span id="coins">0</span><b id="mult">x1</b></div><div id="buff"><i></i><i></i></div></div>
   <div class="prog"><div id="bar"><i id="fill"></i><i class="cp" style="left:27.3%"></i><i class="cp" style="left:52.6%"></i><i class="cp" style="left:73%"></i></div></div>
   <button id="pause" aria-label="Pause"><i></i><i></i></button>
 </div>
@@ -23,11 +23,14 @@
 <div id="title" class="panel">
   <div class="art"></div>
   <div class="head"><h1>Colossus</h1><p class="tag">Never stop running</p></div>
-  <div class="foot"><div id="load"><i></i></div><button id="go" class="big" disabled>Loading</button><div class="row"><span id="best"></span><button id="snd" class="txt">Sound on</button></div></div>
+  <div class="foot"><div id="load"><i></i></div><button id="go" class="big" disabled>Loading</button><div class="row"><button id="todress2" class="txt">Costumes</button><span id="best"></span><button id="snd" class="txt">Sound on</button></div></div>
 </div>
-<div id="dead" class="panel sheet off"><h2 id="dwhy">You fell</h2><div class="nums"><div><b id="dscore">0</b><span>Score</span></div><div><b id="dcoins">0</b><span>Coins</span></div><div><b id="dpct">0%</b><span>Of the way</span></div></div><button id="again" class="big">Try again</button><button id="start0" class="txt">Start from the beginning</button></div>
-<div id="paused" class="panel sheet off"><h2>Paused</h2><button id="resume" class="big">Keep running</button><div class="row"><button id="snd2" class="txt">Sound on</button><button id="restart" class="txt">Start again</button></div></div>
-<div id="win" class="panel sheet off"><p class="tag">First crystal broken</p><h2 id="wtitle">The giant feels it</h2><div id="stars"><i></i><i></i><i></i></div><ul id="goals"></ul><div class="nums"><div><b id="wscore">0</b><span>Score</span></div><div><b id="wcoins">0</b><span>Coins</span></div><div><b id="wtime">0:00</b><span>Time</span></div></div><button id="wagain" class="big">Run it again</button><p class="small" id="wbest"></p></div>
+<div id="map" class="panel off"><div class="bar"><button id="mapback" class="txt">Back</button><span class="purse"><i class="coin"></i><b class="bank">0</b></span></div><h2>The Ruined City</h2><p class="sub">Stars: <b id="allstars"></b></p><div id="levels" class="scroll"></div><button id="todress" class="big alt">Costumes</button></div>
+<div id="dress" class="panel off"><div class="bar"><button id="dressback" class="txt">Back</button><span class="purse"><i class="coin"></i><b class="bank">0</b></span></div><div class="stage"><button id="wprev" class="arr" aria-label="Previous costume"></button><button id="wnext" class="arr" aria-label="Next costume"></button></div><div class="card"><div id="wdots"></div><h2 id="wname"></h2><p id="whelp"></p><button id="wear" class="big"></button><p class="small" id="wnote"></p></div></div>
+<div id="dead" class="panel sheet off"><h2 id="dwhy">You fell</h2><div class="nums"><div><b id="dscore">0</b><span>Score</span></div><div><b id="dcoins">0</b><span>Coins</span></div><div><b id="dpct">0%</b><span>Of the way</span></div></div><button id="again" class="big">Try again</button><div class="row"><button id="tomap1" class="txt">Levels</button><button id="start0" class="txt">Start from the beginning</button></div></div>
+<div id="paused" class="panel sheet off"><h2>Paused</h2><button id="resume" class="big">Keep running</button><div class="row"><button id="snd2" class="txt">Sound on</button><button id="tomap2" class="txt">Levels</button><button id="restart" class="txt">Start again</button></div></div>
+<div id="win" class="panel sheet off"><p class="tag" id="wtag"></p><h2 id="wtitle">The giant feels it</h2><div id="stars"><i></i><i></i><i></i></div><div id="wchests"><i class="ch"></i><i class="ch"></i><i class="ch"></i></div><ul id="goals"></ul><div class="nums"><div><b id="wscore">0</b><span>Score</span></div><div><b id="wcoins">0</b><span>Coins</span></div><div><b id="wtime">0:00</b><span>Time</span></div></div><p class="small" id="wbest"></p><button id="wnext2" class="big"></button><div class="row"><button id="tomap3" class="txt">Levels</button><button id="wagain" class="txt">Run it again</button></div></div>
+<div id="veil" class="panel off"><p></p></div>
 <div id="turn"><p>Turn your phone upright to play</p></div>
 <script type="module" src="/src/main.js"></script>
 </body></html>

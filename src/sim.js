@@ -1,9 +1,9 @@
 // The rules of the run. No graphics here, so it can be tested on its own.
-import {LANE,WALL_X,ARM_S,STRIKE_S,CRYSTAL_S,CHECKPOINTS,buildLevel,groundY,ropeOf} from './level.js';
+import {LANE,WALL_X,ARM_S,STRIKE_S,CRYSTAL_S,CHECKPOINTS,LV,buildLevel,groundY,ropeOf,zoneAt,zipH} from './level.js';
 const G=38, JUMP=12.6, SLIDE_T=0.62, LANE_T=0.17;
 const ease=t=>1-(1-t)*(1-t)*(1-t);
 export class Sim{
-  constructor(on=()=>{}){ this.on=on; this.best=0; this.reset(0,true); }
+  constructor(on=()=>{}){ this.on=on; this.best=0; this.perk={}; this.reset(0,true); }
   reset(cp=0,fresh=true){
     const keep=!fresh&&this.snap;
     this.lv=buildLevel();
@@ -13,13 +13,13 @@ export class Sim{
     this.stumble=0; this.wall=null; this.rope=null; this.dead=null; this.t=0; this.slow=1;
     if(keep){ this.score=this.snap.score; this.coins=this.snap.coins; this.falls++; }
     else { this.score=0; this.coins=0; this.falls=0; this.stumbles=0; this.perfects=0; }
-    this.flow=0; this.mult=1; this.maxMult=1; this.f=null; this.lastLane=0; this.laneChangeS=-99;
+    this.flow=0; this.mult=1; this.maxMult=1; this.f=null; this.kickT=0; this.kickCd=0; this.magnet=0; this.shield=!!this.perk.shield; this.safeT=0; this.zip=null; this.zone=null; this.chests=keep?this.snap.chests.slice():[]; this.lastLane=0; this.laneChangeS=-99;
     this.ci=0; while(this.ci<this.lv.coins.length&&this.lv.coins[this.ci].s<this.s-2) this.ci++;
     for(const o of this.lv.obs) if(o.s1<this.s) o.done=true;
     for(const m of this.lv.smashes){ m.t=m.s<this.s?9:-1; }
     for(const m of this.lv.topples){ m.t=m.s<this.s?9:-1; }
     for(const h of this.lv.hints) h.done=h.s<this.s;
-    this.armT=-1; this.snap={score:this.score,coins:this.coins}; this.nextCp=cp+1;
+    for(const i of this.lv.items) i.got=i.s<this.s||(i.kind==='chest'&&this.chests.includes(i.n)); this.armT=-1; this.snap={score:this.score,coins:this.coins,chests:this.chests.slice()}; this.nextCp=cp+1;
     this.totalCoins=this.lv.coins.length;
   }
   get airborne(){ return this.state==='jump'; }
@@ -29,23 +29,27 @@ export class Sim{
     if(this.state==='fight'){ this.fightInput(d); return; }
     if(this.state==='rope'){ if(d==='U'||d==='T') this.releaseRope(); return; }
     if(this.state==='wall'){ if((d==='U'||(d==='L'&&this.wall.side>0)||(d==='R'&&this.wall.side<0))&&this.s>this.wall.s1-7) this.leaveWall(); return; }
+    if(d==='T'){ this.runKick(); return; }
     if(d==='L'||d==='R'){
       const k=d==='L'?-1:1;
-      const w=this.wallNear(); if(w&&this.lane===w.side&&k===w.side){ this.attachWall(w); return; }
+      const w=this.state==='zip'?null:this.wallNear(); if(w&&this.lane===w.side&&k===w.side){ this.attachWall(w); return; }
       const n=Math.max(-1,Math.min(1,this.lane+k));
       if(n===this.lane){ this.on('edge',k); return; }
       this.lastLane=this.lane; this.lane=n; this.xf=this.x; this.lt=0; this.dirX=k; this.laneChangeS=this.s; this.on('lane',k);
     } else if(d==='U'){
-      if(this.state==='run'||this.state==='slide') this.jump(); else { this.buf='U'; this.bufT=0.16; }
+      if(this.state==='run'||this.state==='slide') this.jump(); else if(this.state==='zip'); else { this.buf='U'; this.bufT=0.16; }
     } else if(d==='D'){
+      if(this.state==='zip') return;
       if(this.state==='jump'){ this.vy=Math.min(this.vy,-20); this.buf='D'; this.bufT=0.4; }
       else this.slide();
     }
   }
+  // a kick while running: breaks every dark crystal within reach for a short moment
+  runKick(){ if(this.kickCd>0||!['run','slide','jump'].includes(this.state)) return; this.kickT=.46; this.kickCd=.3; if(this.state==='slide') this.state='run'; this.on('kick'); }
   jump(){ this.state='jump'; this.vy=JUMP; this.h=Math.max(this.h,0.02); this.air=0; this.jumpS=this.s; this.on('jump'); }
   slide(){ this.state='slide'; this.slideT=SLIDE_T; this.on('slide'); }
-  hole(s=this.s){
-    for(const g of this.lv.gaps) if(s>g.s0+.25&&s<g.s1-.6) return g;
+  hole(s=this.s,x=this.x){
+    for(const g of this.lv.gaps) if(s>g.s0+.25&&s<g.s1-.6){ if(g.kind==='water'&&g.plats.some(p=>s>p.s0-.55&&s<p.s1+.55&&p.lanes.some(l=>Math.abs(x-l*LANE)<1.3))) continue; return g; }
     for(const m of this.lv.smashes) if(m.kind==='gap'&&m.t>=1.0&&s>m.s0+.25&&s<m.s1-.6) return m;
     return null;
   }
@@ -53,6 +57,9 @@ export class Sim{
   attachWall(w){ w.used=true; this.wall=w; this.state='wall'; this.wallX0=this.x; this.wallH0=this.h; this.wallT=0; this.lane=w.side; this.vy=0; this.on('wall',w); this.addFlow(1,'Wall run',250); }
   leaveWall(){ const w=this.wall; this.wall=null; this.state='jump'; this.vy=8.2; this.air=0; this.xf=this.x; this.lt=0; this.dirX=-w.side; this.lane=w.side; this.on('leaveWall'); }
   grabRope(g){ g.used=true; const r=ropeOf(g); this.rope={g,...r,t:0,T:1.85,s0:this.s,h0:this.h+groundY(this.s),x0:this.x}; this.state='rope'; this.on('rope',g); this.addFlow(1,'Rope swing',250); }
+  grabZip(g){ g.used=true; this.zip={g,h0:this.h,t:0}; this.state='zip'; this.vy=0; this.on('zip',g); this.addFlow(1,'Zipline',250); }
+  leaveZip(){ this.zip=null; this.state='jump'; this.vy=5; this.air=0; this.on('leaveZip'); }
+  bounce(p){ this.state='jump'; this.vy=p.vy; this.h=Math.max(this.h,.05); this.air=0; this.buf=null; p.t=this.t; this.on('bounce',p); this.addFlow(1,p.look==='kicker'?'Big jump':'Bounce',200); }
   releaseRope(force){
     const r=this.rope, p=r.t/r.T; if(!force&&p<0.6) return;
     const perfect=!force&&p>=0.68&&p<0.96;
@@ -60,40 +67,43 @@ export class Sim{
     r.g.leftAt=this.t; this.on('release',perfect); if(perfect){ this.perfects++; this.addFlow(2,'Perfect release',500); }
   }
   addFlow(n,label,pts){ this.flow+=n; const m=Math.min(8,1+Math.floor(this.flow/5)); if(m>this.mult) this.on('mult',m); this.mult=m; this.maxMult=Math.max(m,this.maxMult); if(pts){ const p=pts*this.mult; this.score+=p; this.on('bonus',{label,p}); } }
-  die(how,o){ if(this.dead) return; this.dead=how; this.state='dead'; this.on('die',{how,o}); }
+  die(how,o){ if(this.dead) return; if(how!=='fall'&&(this.safeT>0||this.shield)){ if(o) o.done=true; if(this.safeT<=0){ this.shield=false; this.safeT=1.1; this.on('shieldBreak',o); } return; } this.dead=how; this.state='dead'; this.on('die',{how,o}); }
   doStumble(o){
+    if(this.shield||this.safeT>0) return this.die('hit',o);
     if(this.stumble>0) return this.die('hit',o);
     this.stumble=3.5; this.stumbles++; this.flow=0; this.mult=1; this.xf=this.x; this.lane=this.lastLane; this.lt=0; o.done=true; this.on('stumble',o);
   }
   // ---------- the crystal fight ----------
-  startFight(){ this.state='fight'; this.f={phase:'approach',t:0,hp:100,cd:0,next:null,combo:0,punch:0,hits:0,waves:[72,38],back:0,total:0,taken:0}; this.fs=this.s; this.on('fightStart'); }
+  startFight(){ this.state='fight'; this.f={phase:'approach',t:0,hp:100,cd:0,next:null,combo:0,punch:0,hits:0,waves:(LV.waves||[]).map(w=>w.slice()),back:0,total:0,taken:0}; this.fs=this.s; if(LV.dash){ this.f.hp=0; this.f.phase='dash'; this.f.wait=0; this.on('dashReady'); return; } this.on('fightStart'); }
   fightInput(d){ const f=this.f; 
-    if(f.phase==='finish'){ if(f.t>.35&&(d==='U'||d==='T')) this.finalKick(true); return; }
+    if(f.phase==='dash'){ if(f.t>.15&&d!=='D') this.finalKick(true); return; } if(f.phase==='finish'){ if(f.t>.35&&(d==='U'||d==='T')) this.finalKick(true); return; }
+    if(d==='D'&&f.phase==='wave'){ if(this.h<=0){ f.duck=.62; this.on('duck'); } return; }
     if(d==='U'&&f.phase==='wave'){ if(this.h<=0){ this.vy=11.5; this.h=.02; f.air=true; this.on('jump'); } return; }
     if(f.phase!=='beat') return; f.next=d; f.nextT=.28; if(f.cd<=0) this.strike(); }
   strike(){ const f=this.f, d=f.next; f.next=null; const kick=d!=='T'; const power=kick?8:4; f.cd=kick?.40:.19; f.combo++; f.hits++; f.since=0; f.punch++; f.hp=Math.max(0,f.hp-power*(f.combo>=8?1.35:1)); const p=(kick?90:40)*this.mult; this.score+=p; this.on('hit',{kick,dir:d,n:f.punch,combo:f.combo,hp:f.hp});
     if(f.hp<=0){ f.phase='finish'; f.t=0; f.wait=.34; this.on('finishReady'); }
-    else if(f.waves.length&&f.hp<=f.waves[0]){ f.waves.shift(); f.phase='wave'; f.t=0; f.wait=.25; f.air=false; f.judged=false; this.on('wave'); } }
-  finalKick(perfect){ const f=this.f; if(f.phase!=='finish') return; f.phase='kick'; f.t=0; f.k0=this.s; this.h=0; this.on('finalKick',perfect); if(perfect){ this.perfects++; this.addFlow(3,'Final kick',1500); } }
+    else if(f.waves.length&&f.hp<=f.waves[0][0]){ f.kind=f.waves.shift()[1]; f.phase='wave'; f.t=0; f.wait=.25; f.air=false; f.judged=false; f.duck=0; this.on('wave',f.kind); } }
+  finalKick(perfect){ const f=this.f; if(f.phase!=='finish'&&f.phase!=='dash') return; f.phase='kick'; f.t=0; f.k0=this.s; this.h=0; this.on('finalKick',perfect); if(perfect){ this.perfects++; this.addFlow(3,'Final kick',1500); } }
   stepFight(dt){ const f=this.f, HOME=CRYSTAL_S-2.35; f.t+=dt; f.total+=dt; this.x+=(0-this.x)*Math.min(1,dt*9); if(f.cd>0) f.cd-=dt; if(f.next){ f.nextT-=dt; if(f.cd<=0&&f.phase==='beat') this.strike(); else if(f.nextT<=0) f.next=null; }
     f.since=(f.since||0)+dt; if(f.since>1.1&&f.combo){ f.combo=0; this.on('comboEnd'); }
     if(this.h>0){ this.vy-=34*dt; this.h+=this.vy*dt; if(this.h<=0){ this.h=0; this.vy=0; this.on('land',.6); } }
     if(f.phase==='approach'){ const p=Math.min(1,f.t/.75), e=1-(1-p)*(1-p); this.s=this.fs+(HOME-this.fs)*e; if(p>=1){ f.phase='beat'; f.t=0; this.on('fightGo'); } }
     else if(f.phase==='wave'){ // charge 1.15 s, then a ring rolls out along the ground
-      const T=1.15; if(f.t>T&&!f.rolled){ f.rolled=true; this.on('waveOut'); }
-      if(f.t>T+.10&&!f.judged){ if(this.h>.32) { f.judged=true; this.on('dodge'); this.addFlow(1,'Dodged',300); } else if(f.t>T+.17){ f.judged=true; f.back=1; f.taken++; f.combo=0; f.hp=Math.min(100,f.hp+7); this.flow=0; this.mult=1; this.on('knocked'); } }
+      if(f.duck>0) f.duck-=dt; const T=1.15; if(f.t>T&&!f.rolled){ f.rolled=true; this.on('waveOut',f.kind); }
+      if(f.t>T+.10&&!f.judged){ if(f.kind==='sweep'?(f.duck>0&&this.h<.1):this.h>.32) { f.judged=true; this.on('dodge'); this.addFlow(1,'Dodged',300); } else if(f.t>T+.17){ f.judged=true; f.back=1; f.taken++; f.combo=0; f.hp=Math.min(100,f.hp+7); this.flow=0; this.mult=1; this.on('knocked'); } }
       if(f.t>T+.55){ f.phase=f.back?'return':'beat'; f.t=0; f.rolled=false; if(!f.back) this.on('fightGo'); } }
     else if(f.phase==='return'){ if(f.t>.55){ f.phase='beat'; f.t=0; f.back=0; this.on('fightGo'); } }
     if(f.phase==='wave'&&f.back) this.s=HOME-3.6*Math.min(1,(f.t-1.3)/.3); else if(f.phase==='return') this.s=HOME-3.6*(1-Math.min(1,f.t/.5));
     if(f.phase==='finish'){ const p=Math.min(1,Math.max(0,(f.t-.12)/.38)); this.s=HOME-5.2*p; this.h=p<1?Math.sin(p*Math.PI)*1.1:0; if(f.t>2.6) this.finalKick(false); }
+    if(f.phase==='dash'){ const e=CRYSTAL_S-6.2; this.s+=Math.max(0,Math.min(this.v,(e-this.s)*2.6+1.2))*dt; if(f.t>2.1) this.finalKick(false); }
     if(f.phase==='kick'){ const p=Math.min(1,f.t/.52); this.s=f.k0+(CRYSTAL_S-1.5-f.k0)*Math.pow(p,1.25); this.h=Math.sin(Math.min(1,p*.9)*Math.PI*.78)*2.5; if(p>=1){ this.state='win'; this.on('win'); } } }
   step(dt){
     this.t+=dt;
     if(this.dead||this.state==='win') return;
-    this.runT+=dt; if(this.bufT>0){ this.bufT-=dt; if(this.bufT<=0) this.buf=null; } if(this.stumble>0) this.stumble-=dt;
+    this.runT+=dt; if(this.bufT>0){ this.bufT-=dt; if(this.bufT<=0) this.buf=null; } if(this.stumble>0) this.stumble-=dt; if(this.kickT>0) this.kickT-=dt; if(this.kickCd>0) this.kickCd-=dt; if(this.magnet>0){ this.magnet-=dt; if(this.magnet<=0) this.on('magnetEnd'); } if(this.safeT>0) this.safeT-=dt; const z0=this.zone; this.zone=zoneAt(this.s); if(z0!==this.zone) this.on('zone',this.zone);
     if(this.state==='fight') return this.stepFight(dt);
     // --- speed
-    const top=this.s>ARM_S?15.8:13+4.2*Math.min(1,Math.max(0,this.s)/880);
+    const sp=LV.speed, chute=this.zone?.kind==='chute'; const top=(chute?22:this.state==='zip'?18.5:this.s>ARM_S?sp[3]:sp[0]+sp[1]*Math.min(1,Math.max(0,this.s)/sp[2]));
     this.v+=(top-this.v)*Math.min(1,dt*(this.runT<1.2?3.2:2)); if(this.stumble>3) this.v=Math.min(this.v,top*0.72);
     const ps=this.s;
     if(this.state==='rope'){
@@ -108,18 +118,24 @@ export class Sim{
       this.x=this.wallX0+(w.side*(WALL_X-0.42)-this.wallX0)*b; const hh=1.25+Math.sin(Math.max(0,Math.min(1,p))*Math.PI)*0.75; this.h=this.wallH0+(hh-this.wallH0)*b;
       this.takeCoins(); if(this.s>w.s1-1.2) this.leaveWall(); return;
     }
+    if(this.state==='zip'){
+      const z=this.zip; z.t+=dt; if(this.lt<1){ this.lt=Math.min(1,this.lt+dt/.22); this.x=this.xf+(this.lane*LANE-this.xf)*ease(this.lt); } const b=Math.min(1,z.t/.2); this.h=z.h0+(zipH(z.g,this.s)-z.h0)*b;
+      this.collide(ps); if(this.dead) return; this.takeCoins(); this.script(); if(this.s>z.g.s1-1.5) this.leaveZip(); return;
+    }
     // --- sideways
     if(this.lt<1){ this.lt=Math.min(1,this.lt+dt/LANE_T); this.x=this.xf+(this.lane*LANE-this.xf)*ease(this.lt); }
     // --- up and down
     const hole=this.hole();
+    if(this.vy<=0&&this.h<.45) for(const p of this.lv.pads) if(this.s>p.s-2&&this.s<p.s+5.5&&Math.abs(this.x-p.x)<1.25){ if(p.t!=null&&this.t-p.t<.4) continue; this.bounce(p); break; }
     if(this.state==='jump'){
       this.air+=dt; this.vy-=G*dt; this.h+=this.vy*dt;
       for(const g of this.lv.gaps) if(!g.used){
+        if(g.kind==='zip'&&this.s>g.s0-3.4&&this.s<g.s0+5&&(this.h>.2||this.s>g.s0)){ this.grabZip(g); return; }
         if(g.kind==='rope'&&this.s>g.s0-3.2&&this.s<g.s0+5&&this.h>0.25) { this.grabRope(g); return; }
         if(g.kind==='wall'&&this.lane===g.side&&this.s>g.s0-2.5&&this.s<g.s1-9&&this.h>0.2&&this.lt>0.35){ this.attachWall(g); return; }
       }
       if(this.h<=0){
-        if(hole){ if(this.h<-0.7) this.die('fall',hole); }
+        if(hole){ if(this.h<-0.7) this.die('fall',hole);  }
         else { this.h=0; this.vy=0; this.state='run'; this.on('land',this.air); if(this.buf==='D'){ this.buf=null; this.slide(); } else if(this.buf==='U'){ this.buf=null; this.jump(); } }
       }
     } else {
@@ -133,9 +149,10 @@ export class Sim{
     for(const o of this.lv.obs){
       if(o.done) continue; if(o.s0>this.s+1) break;
       if(this.s>o.s1+0.25){ o.done=true; const used=(o.type!=='tall')?Math.abs(this.x-o.x)<1.2:(Math.abs(this.laneChangeS-o.s0)<5.5&&this.lastLane===o.lane);
-        if(used&&!(o.row&&o.lane!==this.lane)){ if(o.type==='tall') this.addFlow(1,'Close call',100); else this.addFlow(1); this.on('clear',o); } continue; }
+        if(used&&!(o.row&&o.lane!==this.lane)){ if(o.type==='tall'&&!o.kick) this.addFlow(1,'Close call',100); else this.addFlow(1); this.on('clear',o); } continue; }
       if(o.smash!=null&&this.lv.smashes[o.smash].t<1.0) continue;
       if(o.topple!=null&&this.lv.topples[o.topple].t<1.0) continue;
+      if(o.kick&&this.kickT>0&&this.s>o.s0-2.4&&Math.abs(this.x-o.x)<1.5){ o.done=true; o.broke=true; if(o.lane===this.lane||!o.row){ this.addFlow(1,'Crystal kick',150); } this.on('crysBreak',o); continue; }
       if(this.s<o.s0-0.25) continue;
       const dx=Math.abs(this.x-o.x); if(dx>o.hw+0.22) { o.beside=true; continue; }
       const feet=this.h, head=this.h+H;
@@ -144,17 +161,18 @@ export class Sim{
       if(feet<top&&head>o.y0+0.12){ if(o.beside&&this.lt<1) return this.doStumble(o); return this.die('hit',o); }
     }
   }
-  takeCoins(){
-    const C=this.lv.coins; while(this.ci<C.length&&C[this.ci].s<this.s-1.2) this.ci++;
-    for(let i=this.ci;i<C.length&&C[i].s<this.s+0.9;i++){ const c=C[i]; if(c.got) continue; if(Math.abs(c.x-this.x)<1.15&&Math.abs(c.h-(this.h+0.85))<1.35){ c.got=true; this.coins++; this.score+=25*this.mult; this.on('coin',c); } }
+  takeCoins(dt_=1/60){
+    for(const i of this.lv.items) if(!i.got&&Math.abs(i.s-this.s)<1.1&&Math.abs(i.x-this.x)<1.25&&Math.abs(i.h+.7-(this.h+.85))<1.55){ i.got=true; if(i.kind==='chest'){ this.chests.push(i.n); this.coins+=25; this.score+=500*this.mult; } else if(i.kind==='magnet') this.magnet=9*(this.perk.long||1); else this.shield=true; this.on('item',i); }
+    const C=this.lv.coins; const R=this.magnet>0?13:this.perk.pull||0; if(R) for(let i=this.ci;i<C.length&&C[i].s<this.s+R;i++){ const c=C[i]; if(c.got||(this.magnet<=0&&Math.abs(c.x-this.x)>3)) continue; const k=Math.min(1,dt_*(this.magnet>0?9:6)); c.x+=(this.x-c.x)*k; c.h+=(this.h+.85-c.h)*k; c.pull=1; }  while(this.ci<C.length&&C[this.ci].s<this.s-1.2) this.ci++;
+    for(let i=this.ci;i<C.length&&C[i].s<this.s+0.9;i++){ const c=C[i]; if(c.got) continue; if(Math.abs(c.x-this.x)<1.15&&Math.abs(c.h-(this.h+0.85))<1.35){ c.got=true; this.coins++; this.score+=25*this.mult*(this.perk.score||1); this.on('coin',c); } }
   }
   script(){
     for(const m of this.lv.smashes){ if(m.t<0&&this.s>m.s-this.v*3.05){ m.t=0; this.on('smashStart',m); } }
     for(const m of this.lv.topples){ if(m.t<0&&this.s>m.s-this.v*2.5){ m.t=0; this.on('toppleStart',m); } }
-    if(this.nextCp<CHECKPOINTS.length&&this.s>CHECKPOINTS[this.nextCp]+3){ this.cp=this.nextCp++; this.snap={score:this.score,coins:this.coins}; this.on('checkpoint',this.cp); }
+    if(this.nextCp<CHECKPOINTS.length&&this.s>CHECKPOINTS[this.nextCp]+3){ this.cp=this.nextCp++; this.snap={score:this.score,coins:this.coins,chests:this.chests.slice()}; this.on('checkpoint',this.cp); }
     for(const h of this.lv.hints) if(!h.done&&this.s>h.s){ h.done=true; this.on('hint',h); }
-    if(this.armT<0&&this.s>911) { this.armT=0; this.on('armStart'); }
-    if(this.s>=STRIKE_S&&this.state!=='jump'){ this.startFight(); }
+    if(LV.arm&&this.armT<0&&this.s>911) { this.armT=0; this.on('armStart'); }
+    if(this.s>=STRIKE_S&&this.state!=='jump'&&this.state!=='zip'){ this.startFight(); }
   }
   // timers that must keep running even while the hero swings or runs on a wall
   tick(dt){ for(const m of this.lv.smashes) if(m.t>=0){ const b=m.t<1.0; m.t+=dt; if(b&&m.t>=1.0) this.on('smashHit',m); }
@@ -164,20 +182,28 @@ export class Sim{
 // A robot player, used to test that the level is fair
 const M={}; export function bot(sim,mem=M){
   if(sim.dead||sim.state==='win') return;
-  if(sim.state==='fight'){ const f=sim.f; mem.k=(mem.k||0)+1; if(f.phase==='wave'&&f.t>.98&&!f.judged) sim.input('U'); else if(f.phase==='beat'&&mem.k%11===0) sim.input(mem.k%55===0?(mem.k%2?'L':'R'):'T'); else if(f.phase==='finish'&&f.t>.9) sim.input('U'); return; }
+  if(sim.state==='fight'){ const f=sim.f; mem.k=(mem.k||0)+1; if(f.phase==='wave'){ if(!f.judged&&(f.kind==='sweep'?f.t>1.0&&!(f.duck>0):f.t>.98)) sim.input(f.kind==='sweep'?'D':'U'); } else if(f.phase==='beat'&&mem.k%11===0) sim.input(mem.k%55===0?(mem.k%2?'L':'R'):'T'); else if((f.phase==='finish'&&f.t>.9)||(f.phase==='dash'&&f.t>.8)) sim.input('U'); return; }
   if(sim.state==='rope'){ if(sim.ropeP>0.8) sim.input('U'); return; }
   if(sim.state==='wall') return;
-  const v=sim.v,s=sim.s; let g=sim.lv.gaps.find(g=>!g.used&&g.s1>s&&g.s0-s<26);
+  const v=sim.v,s=sim.s,zip=sim.state==='zip'; let g=sim.lv.gaps.find(g=>!g.used&&g.s1>s&&g.s0-s<26&&g.kind!=='water'&&!(zip&&g.s0<s));
   const m=sim.lv.smashes.find(m=>m.kind==='gap'&&m.s1>s&&m.s0-s<20);
-  const rows=sim.lv.obs.filter(o=>!o.done&&o.s1>s&&o.s0-s<30); const s0=rows.length?rows[0].s0:1e9; const row=rows.filter(o=>o.s0<s0+3);
-  const at=l=>row.find(o=>o.lane===l);
+  const rows=sim.lv.obs.filter(o=>!o.done&&o.s1>s&&o.s0-s<30&&!(o.look==='burn'&&0)); const s0=rows.length?rows[0].s0:1e9; const row=rows.filter(o=>o.s0<s0+3);
+  const at=l=>row.find(o=>o.lane===l), hard=o=>o&&o.type==='tall'&&!o.kick;
   if((!g||g.s0>s0)&&row.length){
     const cur=at(sim.lane), d=s0-s;
-    if(cur&&cur.type==='tall'&&d<v*1.0&&sim.lt>=1){ const c=[-1,0,1].filter(l=>!at(l)||at(l).type!=='tall').sort((a,b)=>Math.abs(a-sim.lane)-Math.abs(b-sim.lane))[0]; sim.input(c<sim.lane?'L':'R'); return; }
-    if(cur&&(cur.type==='low'||cur.type==='lava')&&d<v*0.2&&sim.state!=='jump'){ sim.input('U'); return; }
-    if(cur&&cur.type==='bar'&&d<v*0.2&&sim.state==='run'){ sim.input('D'); return; }
+    if(hard(cur)&&d<v*1.0&&sim.lt>=1){ const c=[-1,0,1].filter(l=>!hard(at(l))).sort((a,b)=>Math.abs(a-sim.lane)-Math.abs(b-sim.lane))[0]; if(c!=null){ sim.input(c<sim.lane?'L':'R'); return; } }
+    if(!zip&&cur){ if(cur.kick&&d<v*0.17){ sim.input('T'); return; }
+      if((cur.type==='low'||cur.type==='lava')&&d<v*0.2&&sim.state!=='jump'){ sim.input('U'); return; }
+      if(cur.type==='bar'&&d<v*0.2&&sim.state==='run'){ sim.input('D'); return; } }
   }
-  if(g){ const d=g.s0-s; if(g.kind==='wall'){ if(sim.lane!==g.side&&d<v*1.3&&sim.lt>=1){ sim.input(g.side>sim.lane?'R':'L'); return; } if(d<v*0.12&&sim.state!=='jump') sim.input('U'); }
+  // over the boats: change boat when one beside it goes further, jump at the end
+  const W=sim.lv.gaps.find(g=>g.kind==='water'&&s>g.s0+1&&s<g.s1-1);
+  if(W&&!zip){ if(sim.state==='jump') return; const on=p=>s>p.s0-.5&&s<p.s1+.5&&p.lanes.includes(sim.lane), P=W.plats.find(on); if(!P||sim.lt<1) return; const nx=W.plats.find(q=>q!==P&&q.lanes.includes(sim.lane)&&q.s0>P.s1-.1&&q.s0-P.s1<7.5);
+    if(!nx){ const q=W.plats.filter(q=>q!==P&&!q.lanes.includes(sim.lane)&&q.s0+1<s&&q.s1>P.s1+4&&q.lanes.some(l=>Math.abs(l-sim.lane)===1)).sort((a,b)=>b.s1-a.s1)[0]; if(q){ sim.input(q.lanes[0]>sim.lane?'R':'L'); return; } }
+    if(!nx){ const q=W.plats.filter(q=>q.s0>P.s1-.1&&q.s0-P.s1<7.5)[0]; const l=q&&P.lanes.find(l=>q.lanes.includes(l)&&l!==sim.lane); if(l!=null&&!at(sim.lane+Math.sign(l-sim.lane))){ sim.input(l>sim.lane?'R':'L'); return; } }
+    if(nx&&P.s1-s<v*.12) sim.input('U'); return; }
+  const pd=sim.lv.pads.some(p=>p.s>s-1&&p.s-s<9);
+  if(g&&!pd&&!zip){ const d=g.s0-s; if(g.kind==='wall'){ if(sim.lane!==g.side&&d<v*1.3&&sim.lt>=1){ sim.input(g.side>sim.lane?'R':'L'); return; } if(d<v*0.12&&sim.state!=='jump') sim.input('U'); }
     else if(d<v*0.1&&d>-1&&sim.state!=='jump') sim.input('U'); }
   if(m&&m.s0-s<v*0.1&&sim.state!=='jump') sim.input('U');
 }
