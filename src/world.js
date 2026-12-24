@@ -30,10 +30,16 @@ export class World{
     const cuts=[...lv.gaps.map(g=>[g.s0,g.s1]),...lv.smashes.filter(m=>m.kind==='gap').map(m=>[m.s0,m.s1,'brk'])].sort((a,b)=>a[0]-b[0]); let a=-20, after=false; const spans=[];
     for(const c of [...cuts,[962,963]]){ spans.push([a,c[0],after,c[2]!=='brk']); a=c[1]; after=c[2]!=='brk'; }
     for(const [s0,s1,b0,b1] of spans){ const n=Math.max(1,Math.round((s1-s0)/10)), k=(s1-s0)/n; for(let i=0;i<n;i++){ const nm=i===n-1&&b1?'road_end':i===0&&b0?'road_start':pick(['road_a','road_b','road_c']); this.put(nm,{s:s0+i*k,sz:k/10,fit:true,mir:nm!=='road_end'&&nm!=='road_start'&&r()<.5}); } }
-    this.breaks=lv.smashes.map((m,i)=>m.kind==='gap'?{m,parts:this.single('road_b',{s:m.s0,sz:(m.s1-m.s0)/10,y:groundY(m.s0)})}:null).filter(Boolean);
-    const inGap=(s,pad=0)=>cuts.some(c=>s>c[0]-pad&&s<c[1]+pad);
+    this.breaks=lv.smashes.map((m,i)=>m.kind==='gap'?{i,parts:this.single('road_b',{s:m.s0,sz:(m.s1-m.s0)/10,y:groundY(m.s0)})}:null).filter(Boolean);
+    // the pit under a road that will break: dark walls and fire at the bottom, so the hole is impossible to miss
+    this.pitGlow=[]; const gt=canvasTex(8,128,(x)=>{ const q=x.createLinearGradient(0,0,0,128); q.addColorStop(0,'rgba(210,20,0,0)'); q.addColorStop(.5,'rgba(225,35,0,.5)'); q.addColorStop(.85,'rgba(255,70,0,.95)'); q.addColorStop(1,'rgba(255,130,20,1)'); x.fillStyle=q; x.fillRect(0,0,8,128); }); const gmat=bendable(new T.MeshBasicMaterial({map:gt,transparent:true,depthWrite:false,fog:false,toneMapped:false,side:T.DoubleSide}),{fade:false});
+    const pits=[...lv.smashes.map((m,i)=>({...m,i})).filter(m=>m.kind==='gap'),...lv.gaps.filter(g=>g.kind==='gap').map(g=>({s:(g.s0+g.s1)/2,s0:g.s0,s1:g.s1,i:-1}))];
+    for(const m of pits){ const y=groundY(m.s), a=-m.s0+.25, b=-m.s1-.25, w=4.15, d=9, U=[[0,0],[1.6,0],[1.6,1.8],[0,1.8]], sh=[.05,.05,.34,.34]; const q=(...p)=>this.quad('wall',m.s,...p,U,sh);
+      q([-w,y-d,a],[-w,y-d,b],[-w,y,b],[-w,y,a]); q([w,y-d,b],[w,y-d,a],[w,y,a],[w,y,b]); q([-w,y-d,b],[w,y-d,b],[w,y-.02,b],[-w,y-.02,b]); q([w,y-d,a],[-w,y-d,a],[-w,y-.02,a],[w,y-.02,a]);
+      const f=new T.Mesh(new T.PlaneGeometry(w*2,m.s1-m.s0+.6),bendable(new T.MeshBasicMaterial({map:this.M.lava.emissiveMap,color:new T.Color(3.2,1.9,1.2),fog:false}),{fade:false})); f.rotation.x=-Math.PI/2; f.position.set(0,y-3.4,-m.s); const G=new T.Group(); for(const [z,h,dy] of [[b+.06,3.3,-1.75],[(a+b)/2,2.6,.2],[a-.3,1.7,.1]]){ const e=new T.Mesh(new T.PlaneGeometry(w*2,h),gmat); e.position.set(0,y+dy,z); G.add(e); } this.dyn(G,m.s0,m.s1); this.pitGlow.push({i:m.i,G,q:this.dyns[this.dyns.length-1]}); f.geometry.attributes.uv.array.forEach((v,i,A)=>{ A[i]=v*.45; }); this.dyn(f,m.s0,m.s1); }
+    const real=lv.gaps.filter(g=>g.kind!=='gap').map(g=>[g.s0,g.s1]); const inGap=(s,pad=0)=>(pad?cuts:real).some(c=>s>c[0]-pad&&s<c[1]+pad);
     // --- supports under the high road and the bridge
-    for(let s=330;s<690;s+=10) if(!cuts.some(c=>s+5>c[0]-2&&s+5<c[1]+2)) this.put('aqueduct',{s,y:groundY(s+5)});
+    for(let s0=330;s0<690;s0+=10){ if(cuts.some(c=>s0+5>c[0]-2&&s0+5<c[1]+2)) continue; const c=cuts.find(c=>s0<c[1]+1.7&&s0+5>c[1]); const s=c?c[1]+1.7:s0; this.put('aqueduct',{s,sz:(s0+10-s)/10,y:groundY(s0+5)}); }
     for(let s=906;s<960;s+=10) this.put('aqueduct',{s,y:groundY(s+5)});
     // --- street sides
     const H=['house_a','house_b','house_c','house_d','house_e'], W={house_a:14,house_b:12,house_c:16,house_d:10,house_e:13};

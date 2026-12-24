@@ -45,8 +45,8 @@ export class Sim{
   jump(){ this.state='jump'; this.vy=JUMP; this.h=Math.max(this.h,0.02); this.air=0; this.jumpS=this.s; this.on('jump'); }
   slide(){ this.state='slide'; this.slideT=SLIDE_T; this.on('slide'); }
   hole(s=this.s){
-    for(const g of this.lv.gaps) if(s>g.s0&&s<g.s1) return g;
-    for(const m of this.lv.smashes) if(m.kind==='gap'&&m.t>=1.0&&s>m.s0&&s<m.s1) return m;
+    for(const g of this.lv.gaps) if(s>g.s0+.25&&s<g.s1-.6) return g;
+    for(const m of this.lv.smashes) if(m.kind==='gap'&&m.t>=1.0&&s>m.s0+.25&&s<m.s1-.6) return m;
     return null;
   }
   wallNear(){ for(const g of this.lv.gaps) if(g.kind==='wall'&&!g.used&&this.s>g.s0-7&&this.s<g.s1-8) return g; return null; }

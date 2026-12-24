@@ -86,7 +86,7 @@ export function buildLevel(){
   smash(706,[1]); line(0,698,5);
   smash(724,[-1,0]); line(1,716,6);
   low(742,1); tall(742,0); line(-1,734,6);
-  smash(761,[0],{kind:'gap',s0:758,s1:764.5}); arc(0,761,5,2.4);
+  smash(764,[0],{kind:'gap',s0:761,s1:767}); arc(0,764,5,2.4); hints.push({s:745,act:'up',text:'The road broke. Jump over it'});
   gate(782); line(0,774,6,2.6,0.6);
   tall(799,[-1,0]); line(1,791,6);
   topple(817,-1); arc(1,817);
