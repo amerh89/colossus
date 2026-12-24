@@ -22,7 +22,7 @@ export class Giant{
       P.set(this.x,-6+Math.max(-8,groundY(s)*.4),z); const [bx,by]=bendAt(z); P.x+=bx*.75; P.y+=by*.55; this.g.rotation.y=Math.atan2(-(this.x),this.ahead)*.9; }
     if(this.name==='slam'&&this.act.slam.time>2.7) this.play('walk',.7); if(this.name==='scream'&&this.act.scream.time>2.7) this.play(this.fin?'idle':'walk',.7);
     this.mx.update(dt);
-    if(this.fin&&this.name==='idle'){ this.act.idle.time=1.28+.16*Math.sin(t*.45); this.mx.update(0); } if(this.fin){ B.RightArm.scale.setScalar(.001); this.g.updateMatrixWorld(true); const sh=B.RightArm.getWorldPosition(V()); P.x+=(17-sh.x); P.y+=(82-sh.y); P.z+=(-1252-sh.z); this.head(sim); this.arm(sim,dt,t); } else { B.RightArm.scale.setScalar(near01(this.smash)); this.head(sim); this.fist(sim,dt); }
+    if(this.fin&&this.name==='idle'){ this.act.idle.time=1.82+.07*Math.sin(t*.5); this.mx.update(0); } if(this.fin){ B.RightArm.scale.setScalar(.001); this.g.updateMatrixWorld(true); const sh=B.RightArm.getWorldPosition(V()); P.x+=(13-sh.x); P.y+=(95-sh.y); P.z+=(-1256-sh.z); this.head(sim); this.arm(sim,dt,t); } else { B.RightArm.scale.setScalar(near01(this.smash)); this.head(sim); this.fist(sim,dt); }
     this.mat.emissiveIntensity=1.9+Math.sin(t*2.1)*.4+(this.hurt||0)*3; if(this.hurt>0) this.hurt=Math.max(0,this.hurt-dt*.5);
   }
   head(sim){ // eyes follow the hero
@@ -31,6 +31,6 @@ export class Giant{
     const hx=m.lanes.reduce((a,b)=>a+b,0)/m.lanes.length*LANE, hy=groundY(m.s), hz=-m.s; const [bx,by]=bendAt(hz); const tgt=new T.Vector3(hx+bx,hy+by,hz); const up=new T.Vector3(hx+52,hy+118,hz-34);
     const a=m.t; let k; if(a<1) { const u=(a-.25)/.75; k=1-u*u*u*u; } else if(a<1.45) k=0; else { const u=Math.min(1,(a-1.45)/1.0); k=u*u; }
     F.position.copy(tgt).lerp(up,k); const dir=new T.Vector3(46,95,-40).normalize(); F.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir); F.scale.setScalar(.82); }
-  arm(sim,dt,t){ const A=this.w.arm; A.visible=true; let r; const a=sim.armT; if(a<0) r=.62+Math.sin(t*.7)*.02; else if(a<.55) r=.62+.14*Math.sin(a/.55*Math.PI*.5); else if(a<1.55){ const u=(a-.55)/1.0; r=.76*(1-u*u*u); } else { const u=a-1.55; r=Math.max(0,Math.exp(-u*5)*.02*Math.abs(Math.sin(u*14))); } A.rotation.x=-r; this.armR=r; }
+  arm(sim,dt,t){ const A=this.w.arm; A.visible=true; let r; const a=sim.armT; if(a<0) r=1.18+Math.sin(t*.7)*.03; else if(a<.5) r=1.18+.12*Math.sin(a/.5*Math.PI*.5); else if(a<1.55){ const u=(a-.5)/1.05; r=1.3*(1-Math.pow(u,2.4)); } else { const u=a-1.55; r=Math.max(0,Math.exp(-u*5)*.02*Math.abs(Math.sin(u*14))); } A.rotation.x=-r; this.armR=r; }
 }
 const near01=m=>(m&&m.t>.3&&m.t<2.4)?.001:1;

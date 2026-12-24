@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Sim,bot} from './sim.js'; import {groundY,slope,PLACES,CRYSTAL_S,LANE} from './level.js';
-import {makeRenderer,loadTextures,makeMaterials,makeSky,bend,FOG,canvasTex,softDot} from './gfx.js'; import {World,loadPieces} from './world.js'; import {Hero} from './hero.js'; import {Giant} from './giant.js'; import {FX} from './fx.js'; import {Audio} from './audio.js';
+import {bendable,makeRenderer,loadTextures,makeMaterials,makeSky,bend,FOG,canvasTex,softDot} from './gfx.js'; import {World,loadPieces} from './world.js'; import {Hero} from './hero.js'; import {Giant} from './giant.js'; import {FX} from './fx.js'; import {Audio} from './audio.js';
 const $=i=>document.getElementById(i), Q=new URLSearchParams(location.search), TEST=Q.has('test');
 const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch{}}};
 const audio=new Audio(); let done=0; const TOTAL=10+21+3; const step=()=>{ done++; $('load').firstChild.style.width=Math.min(100,done/TOTAL*100)+'%'; };
@@ -20,7 +20,7 @@ async function boot(){
   crystalGlow=new T.Sprite(new T.SpriteMaterial({map:softDot(),color:'#a040ff',blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.6,fog:false})); crystalGlow.scale.setScalar(20); world.crystal.add(crystalGlow); crystalGlow.position.y=3.5;
   // coins: thick disc with a raised rim and a small square hole look
   coinG=new T.LatheGeometry([[0,-.035],[.27,-.035],[.29,-.075],[.38,-.075],[.4,-.05],[.4,.05],[.38,.075],[.29,.075],[.27,.035],[0,.035]].map(p=>new T.Vector2(...p)),20); coinG.rotateX(Math.PI/2); { const p=coinG.attributes.position,c=new Float32Array(p.count*3); for(let i=0;i<p.count;i++){ const r=Math.hypot(p.getX(i),p.getY(i)), k=r>.285?1.25:.62; c[i*3]=k; c[i*3+1]=k*(r>.285?1.02:.8); c[i*3+2]=k*(r>.285?1:.5); } coinG.setAttribute('color',new T.BufferAttribute(c,3)); }
-  coinM=new T.InstancedMesh(coinG,(await import('./gfx.js')).bendable(new T.MeshStandardMaterial({color:'#e8920c',metalness:.55,roughness:.3,emissive:'#c85a00',emissiveIntensity:.5,vertexColors:true})),110); coinM.frustumCulled=false; scene.add(coinM);
+  coinM=new T.InstancedMesh(coinG,bendable(new T.MeshStandardMaterial({color:'#e8920c',metalness:.55,roughness:.3,emissive:'#c85a00',emissiveIntensity:.5,vertexColors:true}),{fade:false}),110); coinM.frustumCulled=false; scene.add(coinM);
   // small sky reflection so gold and leather shine
   const pm=new T.PMREMGenerator(R), es=new T.Scene(); es.add(new T.Mesh(new T.SphereGeometry(50,16,8),new T.MeshBasicMaterial({color:'#b87840',side:T.BackSide}))); const eb=(c,x,y,z,s)=>{ const m=new T.Mesh(new T.SphereGeometry(s,8,8),new T.MeshBasicMaterial({color:c})); m.position.set(x,y,z); es.add(m); }; eb(new T.Color(9,6,3),-16,22,-30,8); eb(new T.Color(1.6,1.2,.9),0,34,20,14); const env=pm.fromScene(es,.04).texture; for(const m of [coinM.material,hero.mat,M.crystal]) if(m){ m.envMap=env; m.envMapIntensity=.55; } coinM.material.envMapIntensity=1.2;
   resize(); addEventListener('resize',resize); reset(0,true); place(0); frame(0,true); R.compile(scene,cam);
@@ -72,12 +72,12 @@ function tickAll(dt0){ t+=dt0; slow+=(1-slow)*Math.min(1,dt0*(sim.dead||state===
   if(state==='run'||state==='win'||state==='dead'){ sim.tick(dt); sim.step(dt); }
   if(state==='win'){ if(sim.h>0){ sim.wv=(sim.wv||0)+14*dt; sim.h=Math.max(0,sim.h-sim.wv*dt); if(sim.h===0){ hero.play('cheer',.25,.9); audio.play('step2',{v:.6,r:.75}); fx.puff(x0(),groundY(sim.s),-sim.s,10,1); } } } else sim.wv=0;
   if(sim.dead==='fall'){ sim.h-=(sim.fv=(sim.fv||0)+30*dt)*dt; sim.s+=sim.v*.5*dt; } else sim.fv=0;
-  const x=sim.x,gy=groundY(sim.s),y=gy+sim.h,z=-sim.s; bend.uP.value.set(x,y,z);
+  const x=sim.x,gy=groundY(sim.s),y=gy+sim.h,z=-sim.s; bend.uP.value.set(x,y,z); bend.uG.value=gy;
   // the road slowly winds left and right; flat and true on the giant's arm
   const flat=T.MathUtils.smoothstep(sim.s,700,880); bend.uK.value.set((Math.sin(sim.s*.0115+.4)*.00115+Math.sin(sim.s*.027)*.0004)*(1-flat),-.00042*(1-flat));
   if(sim.state==='run'||sim.state==='wall'){ stepA+=dt*(.62+sim.v*.052)/.283; if(stepA>1&&state==='run'){ stepA-=1; stepN^=1; audio.play(stepN?'step1':'step2',{v:stepN?.34:.2,r:.92+Math.random()*.16}); if(sim.state==='wall') fx.wall(x,y+.1,z,sim.wall.side); else fx.step(x+(stepN?.13:-.13),y,z+.1); } }
   if(sim.state==='slide') fx.slide(x,y,z); if(sim.state==='wall') fx.wall(x,y+.1,z,sim.wall.side); if(Math.random()<dt*7) fx.ember(sim.s,x,y); if(Math.random()<dt*5&&state!=='paused') fx.mote(sim.s,x,y);
-  hero.update(sim,dt,t); giant.update(sim,dt,t,fx); world.update(sim.s,t); fx.update(dt);
+  hero.update(sim,dt,t); giant.update(sim,dt,t,fx); world.update(sim.s,t,sim.armT>1.5); fx.update(dt);
   // giant footsteps you can feel
   if(state==='run'&&!giant.fin){ gs+=dt; if(gs>2.2){ gs=0; audio.play('giantstep',{v:.42,r:.85+Math.random()*.1,pan:.35}); fx.shake(.13); } }
   // falling pieces
@@ -90,18 +90,19 @@ function tickAll(dt0){ t+=dt0; slow+=(1-slow)*Math.min(1,dt0*(sim.dead||state===
   sky.position.set(cam.position.x,cam.position.y-40,cam.position.z); hazeM.position.set(cam.position.x,cam.position.y-60,cam.position.z); hazeM.userData.fl.position.set(cam.position.x,Math.min(-62,cam.position.y-75),cam.position.z); sunS.position.set(cam.position.x-265,cam.position.y+245,cam.position.z-1240);
   sun.target.position.set(0,gy,z-8); sun.position.copy(sun.target.position).addScaledVector(SD,55);
   if(flash>0){ flash=Math.max(0,flash-dt0*2.4); $('flash').style.opacity=flash; }
-  if(state==='dead'&&tEnd&&t-tEnd>.75){ tEnd=0; showDead(); } if(state==='win'&&tEnd&&t-tEnd>5.6){ tEnd=0; showWin(); } }
+  if(state==='dead'&&tEnd&&t-tEnd>.75){ tEnd=0; showDead(); } if(state==='win'&&tEnd&&t-tEnd>6.4){ tEnd=0; showWin(); } }
 let gs=0; const x0=()=>sim.x;
-function coins(){ let k=0; const C=sim.lv.coins; for(let i=0;i<C.length&&k<110;i++){ const c=C[i]; if(c.got||c.s<sim.s-3) continue; if(c.s>sim.s+95) break; D.position.set(c.x,groundY(c.s)+c.h,-c.s); D.rotation.set(0,t*3.6+c.s*.35,0); D.scale.setScalar(1); D.updateMatrix(); coinM.setMatrixAt(k++,D.matrix); } coinM.count=k; coinM.instanceMatrix.needsUpdate=true; }
+function coins(){ let k=0; const C=sim.lv.coins; for(let i=0;i<C.length&&k<110;i++){ const c=C[i]; if(c.got||c.s<sim.s-3) continue; if(c.s>sim.s+95||(c.s>961&&sim.armT<1.5)) break; D.position.set(c.x,groundY(c.s)+c.h,-c.s); D.rotation.set(0,t*3.6+c.s*.35,0); D.scale.setScalar(1); D.updateMatrix(); coinM.setMatrixAt(k++,D.matrix); } coinM.count=k; coinM.instanceMatrix.needsUpdate=true; }
 const v1=new T.Vector3(),v2=new T.Vector3();
 function camera(dt0,dt){ const s=sim.s,x=sim.x,h=Math.max(sim.h,-12); const rope=sim.state==='rope'; const wall=sim.state==='wall'?sim.wall.side:0; const dead=!!sim.dead; const up=T.MathUtils.smoothstep(s,955,990);
   const back=rope?7.4:6.3; let py=Math.max(groundY(s-back*.5),groundY(s-back)+.0)+3.35+up*.55+(rope?h*.86-.2:Math.max(0,h)*.3), px=x*.74-wall*1.25, pz=-s+back; let ty=groundY(s)+(groundY(s+7)-groundY(s))*(rope?1:.66)+1.35+(rope?h*.86-.5:Math.max(0,h)*.28)+up*.5, tx=x*.62-wall*.1, tz=-s-7;
+  if(rope&&s-back<sim.rope.g.s0+1.5) py=Math.max(py,groundY(sim.rope.g.s0)+3.3);
   if(sim.dead==='fall'){ py=groundY(sim.s-9)+5.2; ty=groundY(s)+Math.max(-6,sim.h)*.6; }
   let fov=(cam.aspect<.8?66:52)+Math.max(0,sim.v-13)*.9+(rope?8:0);
   if(state==='title'){ const a=t*.12; px=2.1+Math.sin(a)*.4; py=1.35; pz=-s-3.6; tx=.1; ty=1.15; tz=-s; fov=52; }
   else if(camT<1.5&&state==='run'&&s<40){ const u=T.MathUtils.smootherstep(camT/1.5,0,1), a=Math.PI*(1-u)*.92; const r=3.2+(back-3.2)*u; px=x+Math.sin(a)*r; pz=-s+Math.cos(a)*r; py=py*u+1.25*(1-u); ty=ty*u+1.2*(1-u); tz=-s-7*u; camS=null; }
   else if(sim.state==='strike'){ const u=Math.min(1,(sim.strikeT)/.6); px=1.9*u; pz=-s+6.4; py=groundY(s)+1.9; tx=-.35*u; ty=groundY(s)+3.1; tz=-CRYSTAL_S; fov=62; }
-  else if(state==='win'){ const u=T.MathUtils.smootherstep((t-(winT||=t))/5.2,0,1); const H=giant.headPos||v2.set(50,110,-1250), g=groundY(CRYSTAL_S), r=7+34*u; px=1.9-11*u; pz=-CRYSTAL_S+r; py=g+2.0+4.5*u; tx=H.x*.42*u; ty=g+2.0+(H.y-g)*.46*u; tz=-CRYSTAL_S+(H.z+CRYSTAL_S)*.45*u; fov=62; giant.lookAt=(giant.lookAt||new T.Vector3()).set(px,py-6,pz); camS=null; }
+  else if(state==='win'){ const u=T.MathUtils.smootherstep((t-(winT||=t))/5.2,0,1); const H=giant.headPos||v2.set(38,112,-1275), g=groundY(CRYSTAL_S), hz=-s, r=6.4+13*u; const ax=H.x-0,az=H.z-hz,al=Math.hypot(ax,az); const w=u; px=1.9*(1-w)+(-ax/al*r)*w; pz=hz+r*(1-w)+(-az/al*r)*w; py=g+2.0+5.2*u; tx=ax/al*26*w; tz=hz-8*(1-w)+az/al*26*w; ty=g+2.6+5.0*u; fov=62; giant.lookAt=(giant.lookAt||new T.Vector3()).set(px,py-6,pz); camS=null; }
   if(state!=='win') winT=0; v1.set(px,py,pz); v2.set(tx,ty,tz);
   if(!camS) camS={p:v1.clone(),l:v2.clone(),f:fov,s,roll:0}; else { const ds=s-camS.s; camS.p.z-=ds; camS.l.z-=ds; const dg=(groundY(s-3)-groundY(camS.s-3)); camS.p.y+=dg; camS.l.y+=dg; const kx=1-Math.exp(-dt0*11),ky=1-Math.exp(-dt0*(rope?9:8)); camS.p.x+=(v1.x-camS.p.x)*kx; camS.p.y+=(v1.y-camS.p.y)*ky; camS.p.z+=(v1.z-camS.p.z)*ky; camS.l.x+=(v2.x-camS.l.x)*kx; camS.l.y+=(v2.y-camS.l.y)*ky; camS.l.z+=(v2.z-camS.l.z)*ky; camS.f+=(fov-camS.f)*(1-Math.exp(-dt0*5)); }
   camS.s=s; kick=Math.max(0,kick-dt0); const q=fx.trauma*fx.trauma, n=(a)=>Math.sin(t*a)*.6+Math.sin(t*a*1.7+1)*.4; cam.position.copy(camS.p); cam.position.x+=n(47)*q*.45; cam.position.y+=n(53)*q*.4-Math.sin(kick/.16*Math.PI)*.09; cam.lookAt(camS.l); camS.roll+=((wall*.11)-camS.roll)*Math.min(1,dt0*8); cam.rotateZ(camS.roll+n(41)*q*.03+(state==='run'&&!rope?Math.sin(t*11)*.0014:0)); if(Math.abs(cam.fov-camS.f)>.02){ cam.fov=camS.f; cam.updateProjectionMatrix(); } }

@@ -58,13 +58,13 @@ export class World{
     for(let s=40;s<940;s+=47) for(const sd of [-1,1]) if(r()<.75) this.put(pick(['tower_a','tower_b','tower_c']),{x:sd*(26+r()*34),s:s+r()*20,y:-4});
     // --- wall runs and ropes
     const chev=canvasTex(128,128,(x)=>{ x.strokeStyle='#ffd27a'; x.lineWidth=17; x.lineJoin='round'; x.shadowColor='#ffb040'; x.shadowBlur=14; x.beginPath(); x.moveTo(38,18); x.lineTo(88,64); x.lineTo(38,110); x.stroke(); }); chev.wrapS=chev.wrapT=T.RepeatWrapping; this.chev=chev;
-    const gm=bendable(new T.MeshBasicMaterial({map:chev,transparent:true,blending:T.AdditiveBlending,depthWrite:false,color:'#ffcf80',fog:false})); this.glowMat=gm;
+    const gm=bendable(new T.MeshBasicMaterial({map:chev,transparent:true,blending:T.AdditiveBlending,depthWrite:false,color:'#ffcf80',fog:false}),{fade:false}); this.glowMat=gm;
     this.ropes=[];
     for(const g of lv.gaps){
       if(g.kind==='wall'){ const n=Math.ceil((g.s1-g.s0+7)/5); for(let i=0;i<n;i++) this.put('runwall',{x:g.side*WALL_X,s:g.s0-3.5+i*5,y:groundY(g.s0),mir:g.side<0,uvShift:0});
         const len=g.s1-g.s0+2, pg=new T.PlaneGeometry(len,1.25,24,1); const m=new T.Mesh(pg,gm); const uv=pg.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*len/2.2*(g.side>0?1:-1)); m.position.set(g.side*(WALL_X-.09),groundY(g.s0)+1.95,-(g.s0+g.s1)/2); m.rotation.y=-g.side*Math.PI/2; this.dyn(m,g.s0,g.s1); }
       if(g.kind==='rope'){ const R=ropeOf(g), y=groundY(g.s0); this.put('ropeframe',{s:R.mid,y:R.py-16.0});
-        const rope=new T.Group(); const seg=new T.Mesh(new T.CylinderGeometry(.075,.075,R.L-1.0,6),bendable(new T.MeshStandardMaterial({color:'#b58a55',roughness:1}))); seg.position.y=-(R.L-1.0)/2; const ring=new T.Mesh(new T.TorusGeometry(.36,.075,8,20),bendable(new T.MeshStandardMaterial({color:'#ffd77a',emissive:'#ffa62e',emissiveIntensity:1.6,roughness:.4,metalness:.4}))); ring.position.y=-R.L+.62; rope.add(seg,ring); rope.position.set(0,R.py,-R.mid); this.dyn(rope,g.s0,g.s1); this.ropes.push({g,R,rope,th:R.a,w:0}); }
+        const rope=new T.Group(); const seg=new T.Mesh(new T.CylinderGeometry(.075,.075,R.L-1.0,6),bendable(new T.MeshStandardMaterial({color:'#b58a55',roughness:1}),{fade:false})); seg.position.y=-(R.L-1.0)/2; const ring=new T.Mesh(new T.TorusGeometry(.36,.075,8,20),bendable(new T.MeshStandardMaterial({color:'#ffd77a',emissive:'#ff9010',emissiveIntensity:.55,roughness:.4,metalness:.4}),{fade:false})); ring.position.y=-R.L+.62; rope.add(seg,ring); rope.position.set(0,R.py,-R.mid); this.dyn(rope,g.s0,g.s1); this.ropes.push({g,R,rope,th:R.a,w:0}); }
     }
     // arrows on the ground before each wall run
     for(const g of lv.gaps) if(g.kind==='wall'){ const pg=new T.PlaneGeometry(1.5,9,1,6); const uv=pg.attributes.uv; for(let i=0;i<uv.count;i++){ const u=uv.getX(i),v=uv.getY(i); uv.setXY(i,v*4.2,u); } const m=new T.Mesh(pg,gm); m.rotation.x=-Math.PI/2; m.position.set(g.side*LANE,groundY(g.s0)+.06,-(g.s0-6)); this.dyn(m,g.s0-12,g.s0); }
@@ -79,7 +79,7 @@ export class World{
       else if(o.type==='low') this.put('ob_low',{x:o.x,s:k});
       else if(o.type==='bar') this.put('ob_bar',{x:o.x,s:k}); }
     // --- turn everything into meshes, one per 40 m and stone type
-    for(const k in this.buf){ const B=this.buf[k]; const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(B.pos,3)); g.setAttribute('normal',new T.Float32BufferAttribute(B.nor,3)); g.setAttribute('uv',new T.Float32BufferAttribute(B.uv,2)); g.setAttribute('color',new T.Float32BufferAttribute(B.col,3)); g.setIndex(B.idx); const m=new T.Mesh(g,this.M[B.mat]); m.castShadow=B.mat!=='cloth'; m.receiveShadow=true; m.frustumCulled=false; m.matrixAutoUpdate=false; this.group.add(m); this.meshes.push({m,s0:B.ch*CH-30,s1:B.ch*CH+CH+30}); }
+    for(const k in this.buf){ const B=this.buf[k]; const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(B.pos,3)); g.setAttribute('normal',new T.Float32BufferAttribute(B.nor,3)); g.setAttribute('uv',new T.Float32BufferAttribute(B.uv,2)); g.setAttribute('color',new T.Float32BufferAttribute(B.col,3)); g.setIndex(B.idx); const m=new T.Mesh(g,this.M[B.mat]); m.castShadow=B.mat!=='cloth'; m.receiveShadow=true; m.frustumCulled=false; m.matrixAutoUpdate=false; this.group.add(m); this.meshes.push({m,cs:m.castShadow,s0:B.ch*CH-30,s1:B.ch*CH+CH+30}); }
     this.tris=Object.values(this.buf).reduce((a,b)=>a+b.idx.length/3,0); this.buf=null;
     // --- the giant's arm: turns around the shoulder
     this.arm=new T.Group(); this.arm.position.set(0,90,-1215); for(const n of ['arm_1','arm_2','arm_3']) for(const q of geoOf(this.P[n])){ const m=new T.Mesh(q.g,this.M.arm); m.position.set(0,-90,1215); m.receiveShadow=true; m.castShadow=false; m.frustumCulled=false; this.arm.add(m); } this.group.add(this.arm); this.arm.visible=false;
@@ -93,5 +93,5 @@ export class World{
     const m=new T.Mesh(g,this.lavaMat||=bendable(new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-12,polygonOffsetUnits:-300}))); m.position.set(0,0,-o.s); this.dyn(m,o.s,o.s); }
   single(name,{x=0,s=0,y=null,ry=0,sz=1}){ const g=new T.Group(); for(const q of geoOf(this.P[name])){ const m=new T.Mesh(q.g,this.M[q.mat]); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; g.add(m); } g.position.set(x,y??groundY(s),-s); g.rotation.y=ry; g.scale.z=sz; g.userData={x,y:g.position.y,z:-s,ry}; this.group.add(g); return g; }
   dyn(m,s0,s1){ m.traverse(o=>{o.frustumCulled=false;}); this.group.add(m); (this.dyns||=[]).push({m,s0,s1}); }
-  update(s,t){ for(const q of this.meshes) q.m.visible=q.s1>s-14&&q.s0<s+(s>930?60:250); for(const q of this.dyns) q.m.visible=q.s1>s-14&&q.s0<s+150; this.chev.offset.x=-t*1.6; }
+  update(s,t,armDown=true){ for(const q of this.meshes){ q.m.visible=q.s1>s-14&&q.s0<s+(s>930?60:250)&&(armDown||q.s0<929); q.m.castShadow=q.cs&&q.s0<s+34; } for(const q of this.dyns) q.m.visible=q.s1>s-14&&q.s0<s+150&&(armDown||q.s0<962); this.chev.offset.x=-t*1.6; }
 }

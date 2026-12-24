@@ -52,7 +52,7 @@ export class Sim{
   wallNear(){ for(const g of this.lv.gaps) if(g.kind==='wall'&&!g.used&&this.s>g.s0-7&&this.s<g.s1-8) return g; return null; }
   attachWall(w){ w.used=true; this.wall=w; this.state='wall'; this.wallX0=this.x; this.wallH0=this.h; this.wallT=0; this.lane=w.side; this.vy=0; this.on('wall',w); this.addFlow(1,'Wall run',250); }
   leaveWall(){ const w=this.wall; this.wall=null; this.state='jump'; this.vy=8.2; this.air=0; this.xf=this.x; this.lt=0; this.dirX=-w.side; this.lane=w.side; this.on('leaveWall'); }
-  grabRope(g){ g.used=true; const r=ropeOf(g); this.rope={g,...r,t:0,T:1.6,s0:this.s,h0:this.h+groundY(this.s),x0:this.x}; this.state='rope'; this.on('rope',g); this.addFlow(1,'Rope swing',250); }
+  grabRope(g){ g.used=true; const r=ropeOf(g); this.rope={g,...r,t:0,T:1.85,s0:this.s,h0:this.h+groundY(this.s),x0:this.x}; this.state='rope'; this.on('rope',g); this.addFlow(1,'Rope swing',250); }
   releaseRope(force){
     const r=this.rope, p=r.t/r.T; if(!force&&p<0.6) return;
     const perfect=!force&&p>=0.68&&p<0.96;

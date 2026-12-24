@@ -1,20 +1,23 @@
 // Drawing basics: renderer, stone materials, the gentle bend of the world, sky.
 import * as T from 'three';
-export const bend={ uK:{value:new T.Vector2(0,-0.0005)}, uP:{value:new T.Vector3()} };
+export const bend={ uK:{value:new T.Vector2(0,-0.0005)}, uP:{value:new T.Vector3()}, uG:{value:0} };
 export const FOG=new T.Color('#d29455');
 // Every city material is bent a little with distance, so the road curves like a real street
-export function bendable(m,{fog=1}={}){
+export function bendable(m,{fog=1,fade=true}={}){
   m.onBeforeCompile=sh=>{ sh.uniforms.uK=bend.uK; sh.uniforms.uP=bend.uP;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec2 uK; uniform vec3 uP;')
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec2 uK; uniform vec3 uP; varying vec3 vWp;')
       .replace('#include <project_vertex>',`#include <project_vertex>
       { vec4 bw=vec4(transformed,1.0);
         #ifdef USE_INSTANCING
           bw=instanceMatrix*bw;
         #endif
-        bw=modelMatrix*bw; float bd=max(0.0,uP.z-bw.z-6.0); float bq=bd<150.0?bd*bd:22500.0+300.0*(bd-150.0);
+        bw=modelMatrix*bw; vWp=bw.xyz; float bd=max(0.0,uP.z-bw.z-6.0); float bq=bd<150.0?bd*bd:22500.0+300.0*(bd-150.0);
         mvPosition.xyz+=(viewMatrix*vec4(uK.x*bq,uK.y*bq,0.0,0.0)).xyz; gl_Position=projectionMatrix*mvPosition; }`);
+    // stone that comes between the camera and the hero melts away so she is never hidden
+    if(fade) sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uP; varying vec3 vWp;').replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+      { float q=smoothstep(-1.7,0.5,vWp.z-uP.z)*smoothstep(0.9,1.5,vWp.y-uP.w0)*(1.0-smoothstep(3.9,4.6,abs(vWp.x))); if(q>0.0){ float d=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))); if(d<q*1.02) discard; } }`.replace('uP.w0','uG')).replace('uniform vec3 uP; varying','uniform vec3 uP; uniform float uG; varying'); sh.uniforms.uG=bend.uG;
     if(fog!==1) sh.vertexShader=sh.vertexShader.replace('#include <fog_vertex>',`#ifdef USE_FOG\n vFogDepth=-mvPosition.z*${fog.toFixed(3)};\n#endif`);
-  }; m.customProgramCacheKey=()=>'bend'+fog; return m; }
+  }; m.customProgramCacheKey=()=>'bend'+fog+fade; return m; }
 export function noBendFog(m,fog){ m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <fog_vertex>',`#ifdef USE_FOG\n vFogDepth=-mvPosition.z*${fog.toFixed(3)};\n#endif`); }; m.customProgramCacheKey=()=>'nb'+fog; return m; }
 export function bendAt(z){ const bd=Math.max(0,bend.uP.value.z-z-6), q=bd<150?bd*bd:22500+300*(bd-150); return [bend.uK.value.x*q,bend.uK.value.y*q]; }
 export function makeRenderer(canvas){
@@ -32,7 +35,7 @@ export function makeMaterials(t){
     lava:bendable(S({map:t.lavarock,normalMap:t.lavarock_n,normalScale:n(1.3),emissiveMap:t.lavarock_e,emissive:'#ff5a14',emissiveIntensity:1.6,color:new T.Color(1.6,1.4,1.2)})),
     arm:noBendFog(S({map:t.lavarock,normalMap:t.lavarock_n,normalScale:n(1.4),emissiveMap:t.lavarock_e,emissive:'#ff5a14',emissiveIntensity:1.5,color:new T.Color(1.75,1.5,1.25)}),.4),
     wood:bendable(S({color:'#6b4526'})), dark:bendable(S({color:'#241812'})),
-    cloth:bendable(S({color:'#1d7f5f',side:T.DoubleSide,roughness:.85})),
+    cloth:bendable(S({color:'#1c6b54',side:T.DoubleSide,roughness:.85})),
     crystal:new T.MeshStandardMaterial({color:'#3a0c86',emissive:'#5a14e0',emissiveIntensity:.62,roughness:.08,metalness:.25,flatShading:true}),
   }; }
 export function makeSky(t){

@@ -39,7 +39,7 @@ class Cape{
     const len=.125, wid=i=>1; if(this.first){ this.first=false; for(let j=0;j<Y;j++) for(let i=0;i<X;i++){ p[j*X+i].copy(row(i)).addScaledVector(back,j*.05).add(new T.Vector3(0,-j*len*.9,0)); q[j*X+i].copy(p[j*X+i]); } }
     const v=sim.state==='rope'?22:sim.state==='strike'?9:sim.dead?1:sim.state==='win'?3:sim.v; const steps=Math.max(1,Math.min(3,Math.round(dt/(1/90)))), sdt=Math.min(dt,1/20)/steps; const w0=Math.max(.06,R.distanceTo(L)*.92/(X-1));
     for(let k=0;k<steps;k++){ this.acc+=sdt; const T1=this.acc;
-      for(let j=1;j<Y;j++) for(let i=0;i<X;i++){ const a=p[j*X+i],b=q[j*X+i]; const f=j/Y; const wz=v*1.9*(.75+.35*Math.sin(T1*9-j*.8+i*.5)), wy=v*(.42+.6*Math.sin(T1*12-j*1.0+i*.55))-(sim.vy||0)*(sim.state==='jump'?.7:0), wx=-vx*2.2+v*.55*Math.sin(T1*6.3-j*.55)+(i-(X-1)/2)*v*.10;
+      for(let j=1;j<Y;j++) for(let i=0;i<X;i++){ const a=p[j*X+i],b=q[j*X+i]; const f=j/Y; const wz=v*1.9*(.75+.35*Math.sin(T1*9-j*.8+i*.5)), wy=v*(.42+.6*Math.sin(T1*12-j*1.0+i*.55))-(sim.vy||0)*(sim.state==='jump'?.25:0), wx=-vx*2.2+v*.55*Math.sin(T1*6.3-j*.55)+(i-(X-1)/2)*v*.10;
         const nx=a.x+(a.x-b.x)*.93+wx*sdt*sdt, ny=a.y+(a.y-b.y)*.93+(wy-9.8)*sdt*sdt*1.15, nz=a.z+(a.z-b.z)*.93+wz*sdt*sdt; b.copy(a); a.set(nx,ny,nz); }
       for(let i=0;i<X;i++) p[i].copy(row(i));
       for(let it=0;it<4;it++) for(let j=0;j<Y;j++) for(let i=0;i<X;i++){ const c=j*X+i; if(j<Y-1) link(p[c],p[c+X],len,j===0); if(i<X-1&&j>0) link(p[c],p[c+1],w0*(1+j*.10),false); }

@@ -121,7 +121,7 @@ export function buildLevel(){
 }
 // rope geometry: pivot high over the middle of the gap
 export function ropeOf(g){
-  const L=18.5, mid=(g.s0+g.s1)/2+0.5, y=groundY(g.s0);
+  const L=30, mid=(g.s0+g.s1)/2+0.5, y=groundY(g.s0);
   const a=Math.asin((g.s0-0.3-mid)/L), b=Math.asin((g.s1+1.8-mid)/L);
   return {L,mid,a,b,py:y+3.1+L*Math.cos(a)};
 }
