@@ -1,0 +1,168 @@
+// The rules of the run. No graphics here, so it can be tested on its own.
+import {LANE,WALL_X,ARM_S,STRIKE_S,CRYSTAL_S,CHECKPOINTS,buildLevel,groundY,ropeOf} from './level.js';
+const G=38, JUMP=12.6, SLIDE_T=0.62, LANE_T=0.17;
+const ease=t=>1-(1-t)*(1-t)*(1-t);
+export class Sim{
+  constructor(on=()=>{}){ this.on=on; this.best=0; this.reset(0,true); }
+  reset(cp=0,fresh=true){
+    const keep=!fresh&&this.snap;
+    this.lv=buildLevel();
+    this.cp=cp; this.s=CHECKPOINTS[cp]; this.v=0; this.runT=0;
+    this.lane=0; this.x=0; this.xf=0; this.lt=1; this.dirX=0;
+    this.h=0; this.vy=0; this.state='run'; this.slideT=0; this.buf=null; this.bufT=0; this.air=0;
+    this.stumble=0; this.wall=null; this.rope=null; this.dead=null; this.t=0; this.slow=1;
+    if(keep){ this.score=this.snap.score; this.coins=this.snap.coins; this.falls++; }
+    else { this.score=0; this.coins=0; this.falls=0; this.stumbles=0; this.perfects=0; }
+    this.flow=0; this.mult=1; this.maxMult=1; this.strikeT=0; this.lastLane=0; this.laneChangeS=-99;
+    this.ci=0; while(this.ci<this.lv.coins.length&&this.lv.coins[this.ci].s<this.s-2) this.ci++;
+    for(const o of this.lv.obs) if(o.s1<this.s) o.done=true;
+    for(const m of this.lv.smashes){ m.t=m.s<this.s?9:-1; }
+    for(const m of this.lv.topples){ m.t=m.s<this.s?9:-1; }
+    for(const h of this.lv.hints) h.done=h.s<this.s;
+    this.armT=-1; this.snap={score:this.score,coins:this.coins}; this.nextCp=cp+1;
+    this.totalCoins=this.lv.coins.length;
+  }
+  get airborne(){ return this.state==='jump'; }
+  input(d){
+    if(this.dead||this.state==='win') return;
+    this.on('input',d);
+    if(this.state==='strike'){ if(d==='U'&&this.strikeT>0&&this.strikePhase===0) this.doStrike(true); return; }
+    if(this.state==='rope'){ if(d==='U'||d==='T') this.releaseRope(); return; }
+    if(this.state==='wall'){ if((d==='U'||(d==='L'&&this.wall.side>0)||(d==='R'&&this.wall.side<0))&&this.s>this.wall.s1-7) this.leaveWall(); return; }
+    if(d==='L'||d==='R'){
+      const k=d==='L'?-1:1;
+      const w=this.wallNear(); if(w&&this.lane===w.side&&k===w.side){ this.attachWall(w); return; }
+      const n=Math.max(-1,Math.min(1,this.lane+k));
+      if(n===this.lane){ this.on('edge',k); return; }
+      this.lastLane=this.lane; this.lane=n; this.xf=this.x; this.lt=0; this.dirX=k; this.laneChangeS=this.s; this.on('lane',k);
+    } else if(d==='U'){
+      if(this.state==='run'||this.state==='slide') this.jump(); else { this.buf='U'; this.bufT=0.16; }
+    } else if(d==='D'){
+      if(this.state==='jump'){ this.vy=Math.min(this.vy,-20); this.buf='D'; this.bufT=0.4; }
+      else this.slide();
+    }
+  }
+  jump(){ this.state='jump'; this.vy=JUMP; this.h=Math.max(this.h,0.02); this.air=0; this.jumpS=this.s; this.on('jump'); }
+  slide(){ this.state='slide'; this.slideT=SLIDE_T; this.on('slide'); }
+  hole(s=this.s){
+    for(const g of this.lv.gaps) if(s>g.s0&&s<g.s1) return g;
+    for(const m of this.lv.smashes) if(m.kind==='gap'&&m.t>=1.0&&s>m.s0&&s<m.s1) return m;
+    return null;
+  }
+  wallNear(){ for(const g of this.lv.gaps) if(g.kind==='wall'&&!g.used&&this.s>g.s0-7&&this.s<g.s1-8) return g; return null; }
+  attachWall(w){ w.used=true; this.wall=w; this.state='wall'; this.wallX0=this.x; this.wallH0=this.h; this.wallT=0; this.lane=w.side; this.vy=0; this.on('wall',w); this.addFlow(1,'Wall run',250); }
+  leaveWall(){ const w=this.wall; this.wall=null; this.state='jump'; this.vy=8.2; this.air=0; this.xf=this.x; this.lt=0; this.dirX=-w.side; this.lane=w.side; this.on('leaveWall'); }
+  grabRope(g){ g.used=true; const r=ropeOf(g); this.rope={g,...r,t:0,T:1.6,s0:this.s,h0:this.h+groundY(this.s),x0:this.x}; this.state='rope'; this.on('rope',g); this.addFlow(1,'Rope swing',250); }
+  releaseRope(force){
+    const r=this.rope, p=r.t/r.T; if(!force&&p<0.6) return;
+    const perfect=!force&&p>=0.68&&p<0.96;
+    this.rope=null; this.state='jump'; this.air=0; this.lane=0; this.xf=this.x; this.lt=1; this.vy=perfect?12.5:force?5:8;
+    r.g.leftAt=this.t; this.on('release',perfect); if(perfect){ this.perfects++; this.addFlow(2,'Perfect release',500); }
+  }
+  addFlow(n,label,pts){ this.flow+=n; const m=Math.min(8,1+Math.floor(this.flow/5)); if(m>this.mult) this.on('mult',m); this.mult=m; this.maxMult=Math.max(m,this.maxMult); if(pts){ const p=pts*this.mult; this.score+=p; this.on('bonus',{label,p}); } }
+  die(how,o){ if(this.dead) return; this.dead=how; this.state='dead'; this.on('die',{how,o}); }
+  doStumble(o){
+    if(this.stumble>0) return this.die('hit',o);
+    this.stumble=3.5; this.stumbles++; this.flow=0; this.mult=1; this.xf=this.x; this.lane=this.lastLane; this.lt=0; o.done=true; this.on('stumble',o);
+  }
+  doStrike(perfect){ this.strikePhase=1; this.strikeP=0; this.on('strike',perfect); if(perfect){ this.perfects++; this.addFlow(3,'Crystal strike',1000); } }
+  step(dt){
+    this.t+=dt;
+    if(this.dead||this.state==='win') return;
+    this.runT+=dt; if(this.bufT>0){ this.bufT-=dt; if(this.bufT<=0) this.buf=null; } if(this.stumble>0) this.stumble-=dt;
+    // --- the final strike
+    if(this.state==='strike'){
+      this.strikeT+=dt;
+      if(this.strikePhase===0){ this.s+=3.2*dt; this.x+=(0-this.x)*Math.min(1,dt*8); if(this.strikeT>1.7) this.doStrike(false); }
+      else { this.strikeP=Math.min(1,this.strikeP+dt/0.5); const p=this.strikeP; if(p===dt/0.5) this.strikeS=this.s; this.s=this.strikeS+(CRYSTAL_S-1.6-this.strikeS)*p; this.h=Math.sin(p*Math.PI*0.62)*3.0; if(p>=1){ this.state='win'; this.on('win'); } }
+      return;
+    }
+    // --- speed
+    const top=this.s>ARM_S?15.8:13+4.2*Math.min(1,Math.max(0,this.s)/880);
+    this.v+=(top-this.v)*Math.min(1,dt*(this.runT<1.2?3.2:2)); if(this.stumble>3) this.v=Math.min(this.v,top*0.72);
+    const ps=this.s;
+    if(this.state==='rope'){
+      const r=this.rope; r.t+=dt; const p=Math.min(1,r.t/r.T), th=r.a+(r.b-r.a)*(0.5-0.5*Math.cos(p*Math.PI)); this.ropeTh=th; this.ropeP=p;
+      const hs=r.mid+r.L*Math.sin(th), hy=r.py-r.L*Math.cos(th)-2.05, b=Math.min(1,r.t/0.16);
+      this.s=r.s0+(hs-r.s0)*b; const y=r.h0+(hy-r.h0)*b; this.x=r.x0*(1-Math.min(1,r.t/0.25)); this.h=y-groundY(this.s);
+      this.takeCoins(); this.score+=(this.s-ps)*10*this.mult*0.1*dt*0+(this.s-ps)*2*this.mult; if(p>=1) this.releaseRope(true); return;
+    }
+    this.s+=this.v*dt; this.score+=(this.s-ps)*2*this.mult;
+    if(this.state==='wall'){
+      const w=this.wall; this.wallT+=dt; const b=ease(Math.min(1,this.wallT/0.2)), p=(this.s-w.s0)/(w.s1-w.s0);
+      this.x=this.wallX0+(w.side*(WALL_X-0.42)-this.wallX0)*b; const hh=1.25+Math.sin(Math.max(0,Math.min(1,p))*Math.PI)*0.75; this.h=this.wallH0+(hh-this.wallH0)*b;
+      this.takeCoins(); if(this.s>w.s1-1.2) this.leaveWall(); return;
+    }
+    // --- sideways
+    if(this.lt<1){ this.lt=Math.min(1,this.lt+dt/LANE_T); this.x=this.xf+(this.lane*LANE-this.xf)*ease(this.lt); }
+    // --- up and down
+    const hole=this.hole();
+    if(this.state==='jump'){
+      this.air+=dt; this.vy-=G*dt; this.h+=this.vy*dt;
+      for(const g of this.lv.gaps) if(!g.used){
+        if(g.kind==='rope'&&this.s>g.s0-3.2&&this.s<g.s0+5&&this.h>0.25) { this.grabRope(g); return; }
+        if(g.kind==='wall'&&this.lane===g.side&&this.s>g.s0-2.5&&this.s<g.s1-9&&this.h>0.2&&this.lt>0.35){ this.attachWall(g); return; }
+      }
+      if(this.h<=0){
+        if(hole){ if(this.h<-0.7) this.die('fall',hole); }
+        else { this.h=0; this.vy=0; this.state='run'; this.on('land',this.air); if(this.buf==='D'){ this.buf=null; this.slide(); } else if(this.buf==='U'){ this.buf=null; this.jump(); } }
+      }
+    } else {
+      if(this.state==='slide'){ this.slideT-=dt; if(this.slideT<=0){ this.state='run'; this.on('slideEnd'); } }
+      if(hole){ this.coy=(this.coy||0)+dt; if(this.coy>0.07){ this.state='jump'; this.vy=-1; this.h=-0.01; this.air=1; this.coy=0; } } else this.coy=0;
+    }
+    this.collide(ps); if(this.dead) return; this.takeCoins(); this.script();
+  }
+  collide(ps){
+    const H=this.state==='slide'?0.95:1.65;
+    for(const o of this.lv.obs){
+      if(o.done) continue; if(o.s0>this.s+1) break;
+      if(this.s>o.s1+0.25){ o.done=true; const used=(o.type!=='tall')?Math.abs(this.x-o.x)<1.2:(Math.abs(this.laneChangeS-o.s0)<5.5&&this.lastLane===o.lane);
+        if(used&&!(o.row&&o.lane!==this.lane)){ if(o.type==='tall') this.addFlow(1,'Close call',100); else this.addFlow(1); this.on('clear',o); } continue; }
+      if(o.smash!=null&&this.lv.smashes[o.smash].t<1.0) continue;
+      if(o.topple!=null&&this.lv.topples[o.topple].t<1.0) continue;
+      if(this.s<o.s0-0.25) continue;
+      const dx=Math.abs(this.x-o.x); if(dx>o.hw+0.22) { o.beside=true; continue; }
+      const feet=this.h, head=this.h+H;
+      if(o.type==='lava'){ if(feet<0.12&&this.s>o.s0+0.3&&this.s<o.s1-0.3) return this.die('lava',o); continue; }
+      const top=o.y1-(o.type==='low'?0.38:0);
+      if(feet<top&&head>o.y0+0.12){ if(o.beside&&this.lt<1) return this.doStumble(o); return this.die('hit',o); }
+    }
+  }
+  takeCoins(){
+    const C=this.lv.coins; while(this.ci<C.length&&C[this.ci].s<this.s-1.2) this.ci++;
+    for(let i=this.ci;i<C.length&&C[i].s<this.s+0.9;i++){ const c=C[i]; if(c.got) continue; if(Math.abs(c.x-this.x)<1.15&&Math.abs(c.h-(this.h+0.85))<1.35){ c.got=true; this.coins++; this.score+=25*this.mult; this.on('coin',c); } }
+  }
+  script(){
+    for(const m of this.lv.smashes){ if(m.t<0&&this.s>m.s-this.v*3.05){ m.t=0; this.on('smashStart',m); } }
+    for(const m of this.lv.topples){ if(m.t<0&&this.s>m.s-this.v*2.5){ m.t=0; this.on('toppleStart',m); } }
+    if(this.nextCp<CHECKPOINTS.length&&this.s>CHECKPOINTS[this.nextCp]+3){ this.cp=this.nextCp++; this.snap={score:this.score,coins:this.coins}; this.on('checkpoint',this.cp); }
+    for(const h of this.lv.hints) if(!h.done&&this.s>h.s){ h.done=true; this.on('hint',h); }
+    if(this.armT<0&&this.s>911) { this.armT=0; this.on('armStart'); }
+    if(this.s>=STRIKE_S&&this.state!=='jump'){ this.state='strike'; this.strikeT=0; this.strikePhase=0; this.on('strikeReady'); }
+  }
+  // timers that must keep running even while the hero swings or runs on a wall
+  tick(dt){ for(const m of this.lv.smashes) if(m.t>=0){ const b=m.t<1.0; m.t+=dt; if(b&&m.t>=1.0) this.on('smashHit',m); }
+    for(const m of this.lv.topples) if(m.t>=0){ const b=m.t<1.0; m.t+=dt; if(b&&m.t>=1.0) this.on('toppleHit',m); }
+    if(this.armT>=0){ const b=this.armT<1.55; this.armT+=dt; if(b&&this.armT>=1.55) this.on('armHit'); } }
+}
+// A robot player, used to test that the level is fair
+export function bot(sim,mem={}){
+  if(sim.dead||sim.state==='win') return;
+  if(sim.state==='strike'){ if(sim.strikeT>0.5&&sim.strikePhase===0) sim.input('U'); return; }
+  if(sim.state==='rope'){ if(sim.ropeP>0.8) sim.input('U'); return; }
+  if(sim.state==='wall') return;
+  const v=sim.v,s=sim.s; let g=sim.lv.gaps.find(g=>!g.used&&g.s1>s&&g.s0-s<26);
+  const m=sim.lv.smashes.find(m=>m.kind==='gap'&&m.s1>s&&m.s0-s<20);
+  const rows=sim.lv.obs.filter(o=>!o.done&&o.s1>s&&o.s0-s<30); const s0=rows.length?rows[0].s0:1e9; const row=rows.filter(o=>o.s0<s0+3);
+  const at=l=>row.find(o=>o.lane===l);
+  if((!g||g.s0>s0)&&row.length){
+    const cur=at(sim.lane), d=s0-s;
+    if(cur&&cur.type==='tall'&&d<v*1.0&&sim.lt>=1){ const c=[-1,0,1].filter(l=>!at(l)||at(l).type!=='tall').sort((a,b)=>Math.abs(a-sim.lane)-Math.abs(b-sim.lane))[0]; sim.input(c<sim.lane?'L':'R'); return; }
+    if(cur&&(cur.type==='low'||cur.type==='lava')&&d<v*0.2&&sim.state!=='jump'){ sim.input('U'); return; }
+    if(cur&&cur.type==='bar'&&d<v*0.2&&sim.state==='run'){ sim.input('D'); return; }
+  }
+  if(g){ const d=g.s0-s; if(g.kind==='wall'){ if(sim.lane!==g.side&&d<v*1.3&&sim.lt>=1){ sim.input(g.side>sim.lane?'R':'L'); return; } if(d<v*0.12&&sim.state!=='jump') sim.input('U'); }
+    else if(d<v*0.1&&d>-1&&sim.state!=='jump') sim.input('U'); }
+  if(m&&m.s0-s<v*0.1&&sim.state!=='jump') sim.input('U');
+}

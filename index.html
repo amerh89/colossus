@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Colossus</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Colossus">
+<meta name="theme-color" content="#1a0f08"><meta name="robots" content="noindex"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-180.png">
+<link rel="stylesheet" href="/src/ui.css"></head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div><div id="flash"></div>
+<div id="hud" class="off">
+  <div class="tl"><div id="score">0</div><div class="coins"><i class="coin"></i><span id="coins">0</span><b id="mult">x1</b></div></div>
+  <div class="prog"><div id="bar"><i id="fill"></i><i class="cp" style="left:27.3%"></i><i class="cp" style="left:52.6%"></i><i class="cp" style="left:73%"></i></div></div>
+  <button id="pause" aria-label="Pause"><i></i><i></i></button>
+</div>
+<div id="place"><span></span></div>
+<div id="pops"></div>
+<div id="hint"><div class="sw"><i></i></div><p></p></div>
+<div id="strike"><div class="ring"></div><p>Swipe up</p><small>Break the crystal</small></div>
+<div id="title" class="panel">
+  <div class="art"></div>
+  <div class="head"><h1>Colossus</h1><p class="tag">Never stop running</p></div>
+  <div class="foot"><div id="load"><i></i></div><button id="go" class="big" disabled>Loading</button><div class="row"><span id="best"></span><button id="snd" class="txt">Sound on</button></div></div>
+</div>
+<div id="dead" class="panel sheet off"><h2 id="dwhy">You fell</h2><div class="nums"><div><b id="dscore">0</b><span>Score</span></div><div><b id="dcoins">0</b><span>Coins</span></div><div><b id="dpct">0%</b><span>Of the way</span></div></div><button id="again" class="big">Try again</button><button id="start0" class="txt">Start from the beginning</button></div>
+<div id="paused" class="panel sheet off"><h2>Paused</h2><button id="resume" class="big">Keep running</button><div class="row"><button id="snd2" class="txt">Sound on</button><button id="restart" class="txt">Start again</button></div></div>
+<div id="win" class="panel sheet off"><p class="tag">First crystal broken</p><h2 id="wtitle">The giant feels it</h2><div id="stars"><i></i><i></i><i></i></div><ul id="goals"></ul><div class="nums"><div><b id="wscore">0</b><span>Score</span></div><div><b id="wcoins">0</b><span>Coins</span></div><div><b id="wtime">0:00</b><span>Time</span></div></div><button id="wagain" class="big">Run it again</button><p class="small" id="wbest"></p></div>
+<div id="turn"><p>Turn your phone upright to play</p></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>

@@ -1,0 +1,9 @@
+<body style="margin:0;background:#777"><script type="module">
+import * as T from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+const q=new URLSearchParams(location.search); const W=1500,H=+q.get('h')||900; const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); document.body.append(r.domElement); r.autoClear=false; r.setClearColor(0x8a8a90); r.clear();
+const s=new T.Scene(); s.add(new T.HemisphereLight(0xffffff,0x888888,2.2)); const dl=new T.DirectionalLight(0xffffff,2.5); dl.position.set(2,4,3); s.add(dl);
+const only=(q.get("only")||"").split(",").filter(Boolean); const g=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(q.get('m')); s.add(g.scene); g.scene.traverse(o=>o.frustumCulled=false);
+const mx=new T.AnimationMixer(g.scene); const cols=+q.get('n')||10, clips=g.animations.filter(c=>!only.length||only.includes(c.name)); const big=+q.get('s')||1; const cam=new T.PerspectiveCamera(30,(W/cols)/(H/clips.length),.1,100); const a=(+q.get('a')||0)*Math.PI/180; cam.position.set(Math.sin(a)*5*big,1.2*big,Math.cos(a)*5*big); cam.lookAt(0,0.9*big,0);
+r.setScissorTest(true); clips.forEach((c,j)=>{ mx.stopAllAction(); const act=mx.clipAction(c); act.play(); for(let i=0;i<cols;i++){ mx.setTime(c.duration*i/cols*0.999); const x=i*W/cols,y=H-(j+1)*H/clips.length; r.setViewport(x,y,W/cols,H/clips.length); r.setScissor(x,y,W/cols,H/clips.length); r.render(s,cam);} act.stop(); });
+document.title='ready'; window.done=clips.map(c=>c.name+' '+c.duration.toFixed(2));
+</script></body>

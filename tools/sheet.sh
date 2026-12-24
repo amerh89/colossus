@@ -1,0 +1,3 @@
+#!/bin/bash
+# sheet.sh dir out cols files...
+d=$1;o=$2;c=$3;shift 3; a=();f="";i=0; for x in "$@"; do a+=(-i "$d/$x.jpg"); f+="[$i]scale=360:-1[v$i];"; i=$((i+1)); done; for((k=0;k<i;k++)); do f+="[v$k]"; done; ffmpeg -v error -y "${a[@]}" -filter_complex "${f}hstack=$i" -q:v 4 $o

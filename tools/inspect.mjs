@@ -1,0 +1,7 @@
+import {NodeIO} from '@gltf-transform/core'; import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS); const d=await io.read(process.argv[2]); const r=d.getRoot();
+for(const m of r.listMeshes()) for(const p of m.listPrimitives()) console.log('mesh',m.getName(),p.listSemantics().join(),p.getAttribute('POSITION').getCount(),'tris',p.getIndices()?.getCount()/3,'min',p.getAttribute('POSITION').getMin([]),'max',p.getAttribute('POSITION').getMax([]));
+for(const t of r.listTextures()) console.log('tex',t.getName(),t.getMimeType(),t.getSize(),t.getImage().length);
+for(const m of r.listMaterials()) console.log('mat',m.getName(),m.getMetallicFactor(),m.getRoughnessFactor(),m.getEmissiveFactor(),!!m.getEmissiveTexture());
+for(const a of r.listAnimations()){ let dur=0; for(const s of a.listSamplers()) dur=Math.max(dur,s.getInput().getMax([])[0]); const h=a.listChannels().find(c=>/hips/i.test(c.getTargetNode().getName())&&c.getTargetPath()==='translation'); const o=h&&h.getSampler().getOutput(); console.log('anim',a.getName(),dur.toFixed(2),'ch',a.listChannels().length,'keys',o?.getCount(),o&&'hips first/last',o&&o.getElement(0,[]).map(x=>+x.toFixed(2)),o&&o.getElement(o.getCount()-1,[]).map(x=>+x.toFixed(2))); }
+for(const n of r.listNodes()) console.log('node',n.getName(),n.getTranslation().map(x=>+x.toFixed(3)).join(),n.getScale().join());
