@@ -8,13 +8,15 @@ export class Giant{
   async load(){ const r=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/giant.glb'); this.g.add(r.scene); this.g.scale.setScalar(K); this.b={}; r.scene.traverse(o=>{ if(o.isBone) this.b[o.name]=o; if(o.isMesh){ o.frustumCulled=false; const m=o.material; m.metalness=0; m.metalnessMap=null; m.roughness=.95; m.emissiveIntensity=2.4; m.color.set('#d9b28c'); m.emissive.set('#ff4c0a'); noBendFog(m,.40); this.mat=m; } });
     this.mx=new T.AnimationMixer(r.scene); const A=Object.fromEntries(r.animations.map(c=>[c.name,c])); this.act={walk:this.mx.clipAction(A.Slow_Orc_Walk),slam:this.mx.clipAction(A.Charged_Ground_Slam),scream:this.mx.clipAction(A.Zombie_Scream),idle:this.mx.clipAction(A.Idle)}; for(const n of ['slam','scream']){ this.act[n].setLoop(T.LoopOnce); this.act[n].clampWhenFinished=true; } this.act.walk.timeScale=.62; this.act.idle.timeScale=.25; this.play('walk',0); }
   // where he stands and walks in each level
-  cfg(){ return ({1:{finS:838,far:300,near:190,x:40,nx:66},2:{finS:900,far:250,near:165,x:52,nx:66,y:-24,fin:[-3,-30,128]},3:{finS:985,far:205,near:165,x:50,nx:50,y:-40,fin:[36,-62,112]}})[LV.id]; }
+  cfg(){ return ({1:{finS:838,far:300,near:190,x:40,nx:66},2:{finS:900,far:250,near:165,x:52,nx:66,y:-24,fin:[-3,-30,128]},3:{finS:985,far:205,near:165,x:50,nx:50,y:-40,fin:[36,-62,112]},4:{hide:true,finS:1e9,far:300,near:300,x:0,nx:0}})[LV.id]; }
   play(n,f=.4,at=0){ const a=this.act[n]; if(this.cur===a&&n!=='slam'&&n!=='scream') return; a.reset(); a.time=at; a.play(); if(this.cur&&this.cur!==a&&f) this.cur.crossFadeTo(a,f,false); else if(this.cur&&this.cur!==a) this.cur.stop(); this.cur=a; this.name=n; }
-  reset(){ this.lookAt=null; this.smash=null; this.fin=false; this.hurt=0; this.play('walk',0); this.act.walk.time=1; this.c=this.cfg(); this.ahead=this.c.far; this.x=this.c.x; this.push=0; this.w.fist.visible=false; if(this.w.arm) this.w.arm.visible=false; this.b.RightArm.scale.setScalar(1); for(const q of this.beams||[]) q.visible=false; this.beam=null; }
+  reset(){ this.g.visible=true; this.lookAt=null; this.smash=null; this.fin=false; this.hurt=0; this.play('walk',0); this.act.walk.time=1; this.c=this.cfg(); this.ahead=this.c.far; this.x=this.c.x; this.push=0; this.w.fist.visible=false; if(this.w.arm) this.w.arm.visible=false; this.b.RightArm.scale.setScalar(1); for(const q of this.beams||[]) q.visible=false; this.beam=null; }
   startSmash(m){ if(m.kind==='beam'){ this.beam=m; return; } this.smash=m; this.play('slam',.25,1.02); }
   scream(){ this.play('scream',.3); }
   update(sim,dt,t,fx){
-    const W=this.w; const s=sim.s;
+    const W=this.w; const s=sim.s; if(this.c.hide&&!W.epi){ this.g.visible=false; W.fist.visible=false; return; } this.g.visible=true;
+    // the last picture of level 4: she stands on his hand and he looks at her
+    if(W.epi){ this.epT=(this.epT||0)+dt; if(this.name!=='idle') this.play('idle',0); this.mx.update(dt); this.act.idle.time=1.82+.07*Math.sin(t*.5); this.mx.update(0); const E=W.epi, P=this.g.position; this.g.rotation.y=-.05; this.lookAt=new T.Vector3(E.x,E.y+2,E.z+3); this.head(sim); P.x+=E.x+7-this.headPos.x; P.y+=E.y+9-this.headPos.y; P.z+=E.z-78-this.headPos.z; this.head(sim); this.mat.emissive.set('#ffb040'); this.mat.emissiveIntensity=1.7+.3*Math.sin(t*1.6); return; } this.epT=0;
     const c=this.c; if(s>c.finS&&!this.fin){ this.fin=true; this.play('idle',.6); }
     const B=this.b, P=this.g.position;
     if(this.fin){ // stands in the valley at the end of the bridge, right arm raised

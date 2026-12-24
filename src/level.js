@@ -1,6 +1,6 @@
 // What all levels share: lanes, the current level, the height of the road, and the building blocks of a level.
-import L1 from './level1.js'; import L2 from './level2.js'; import L3 from './level3.js';
-export const LEVELS=[L1,L2,L3];
+import L1 from './level1.js'; import L2 from './level2.js'; import L3 from './level3.js'; import L4 from './level4.js';
+export const LEVELS=[L1,L2,L3,L4];
 export const LANE=2.3;          // distance between lanes
 export const WALL_X=4.35;       // where wall-run walls stand
 export let LV=L1, ARM_S, STRIKE_S, CRYSTAL_S, CHECKPOINTS, PLACES; let H;
@@ -16,7 +16,7 @@ export const slope = s => (groundY(s+1.2)-groundY(s-1.2))/2.4;
 export const zoneAt=s=>{ for(const z of LV.zones||[]) if(s>=z.s0&&s<z.s1) return z; return null; };
 
 export function buildLevel(){
-  const obs=[], gaps=[], coins=[], smashes=[], topples=[], hints=[], items=[], pads=[];
+  const obs=[], gaps=[], coins=[], smashes=[], topples=[], hints=[], items=[], pads=[], hammers=[];
   // --- obstacle helpers. y range is what the obstacle fills above the road
   const add=(type,s,lanes,o)=>{ for(const l of [].concat(lanes)) obs.push({type,s0:s-o.d/2,s1:s+o.d/2,s,lane:l,x:l*LANE,hw:o.hw??0.95,y0:o.y0??0,y1:o.y1,...o.extra}); };
   const ALL=[-1,0,1], k={ALL};
@@ -33,7 +33,9 @@ export function buildLevel(){
   k.wall=(s0,s1,side)=>{ gaps.push({kind:'wall',s0,s1,side}); for(let s=s0+4;s<s1-3;s+=2.6) coins.push({s,x:side*(WALL_X-1.0),h:2.2+Math.sin((s-s0)/(s1-s0)*Math.PI)*0.7}); };
   k.rope=(s0,s1)=>gaps.push({kind:'rope',s0,s1});
   // boats on open water: only the boats carry her. plats: [from, to, lane or 'all']
-  k.water=(s0,s1,plats)=>gaps.push({kind:'water',s0,s1,plats:plats.map(([a,b,l,look])=>({s0:a,s1:b,lanes:l==='all'?ALL:[].concat(l),look}))});
+  k.water=(s0,s1,plats,o={})=>gaps.push({kind:'water',s0,s1,...o,plats:plats.map(([a,b,l,look])=>({s0:a,s1:b,lanes:l==='all'?ALL:[].concat(l),look}))});
+  // forge hammers: the ones over `shut` come down for good before she arrives, the one over `open` lifts and stays up
+  k.hammer=(s,shut,open)=>{ add('tall',s,shut,{d:2.6,y1:4,hw:1.0,extra:{look:'hammer'}}); (hammers.push({s,shut:[].concat(shut),open})); };
   k.zip=(s0,s1)=>gaps.push({kind:'zip',s0,s1});
   k.pad=(s,l,vy=21,o={})=>{ for(const q of [].concat(l)) pads.push({s,lane:q,x:q*LANE,vy,...o}); };
   // --- coins and loot
@@ -54,7 +56,7 @@ export function buildLevel(){
   // coins on a zipline hang at her height
   for(const g of gaps) if(g.kind==='zip') for(const c of coins) if(c.s>g.s0&&c.s<g.s1) c.h+=zipH(g,c.s)-.1;
   coins.sort((a,b)=>a.s-b.s); items.sort((a,b)=>a.s-b.s);
-  return {obs,gaps,coins,smashes,topples,hints,items,pads};
+  return {obs,gaps,coins,smashes,topples,hints,items,pads,hammers};
 }
 // rope geometry: pivot high over the middle of the gap
 export function ropeOf(g){

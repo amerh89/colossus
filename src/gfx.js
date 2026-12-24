@@ -24,8 +24,11 @@ export function makeRenderer(canvas){
   const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
   r.toneMapping=T.NoToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap; return r; }
 export async function loadTextures(onStep){
-  const L=new T.TextureLoader(), t={}; const list={paving:1,wall:1,facade:1,lavarock:1,paving_n:0,wall_n:0,facade_n:0,lavarock_n:0,lavarock_e:1,sky:1,ground:1,ground_n:0,facade_e:1,banner:1,valley:1,ivy:2,palm:2,relief:1,relief_n:0,rooftile:1,rooftile_n:0,mosaic:1,mosaic_n:0,skyday:1,skynight:1};
-  await Promise.all(Object.entries(list).map(async([n,c])=>{ const x=await L.loadAsync(`/tex/${n}.${c===2?'webp':'jpg'}`); x.wrapS=x.wrapT=T.RepeatWrapping; x.anisotropy=4; if(c) x.colorSpace=T.SRGBColorSpace; t[n]=x; onStep(); })); return t; }
+  const L=new T.TextureLoader(), t={}; const list={paving:1,wall:1,facade:1,lavarock:1,paving_n:0,wall_n:0,facade_n:0,lavarock_n:0,lavarock_e:1,sky:1,ground:1,ground_n:0,facade_e:1,banner:1,valley:1,ivy:2,palm:2,relief:1,relief_n:0,rooftile:1,rooftile_n:0,mosaic:1,mosaic_n:0,skyday:1,skynight:1,cave:1,forgewall:1,forgewall_n:0,forgewall_e:1,ironfloor:1,ironfloor_n:0};
+  await Promise.all(Object.entries(list).map(async([n,c])=>{ const x=await L.loadAsync(`/tex/${n}.${c===2?'webp':'jpg'}`); x.wrapS=x.wrapT=T.RepeatWrapping; x.anisotropy=4; if(c) x.colorSpace=T.SRGBColorSpace; t[n]=x; onStep(); }));
+  // cool violet rock for the caves: the dark lava rock without its red cracks
+  { const im=t.lavarock.image; t.rock=canvasTex(512,512,(x)=>{ x.drawImage(im,0,0,512,512); const d=x.getImageData(0,0,512,512), a=d.data; for(let i=0;i<a.length;i+=4){ const l=Math.min(a[i],(a[i+1]+a[i+2])*.62+8)*1.55+16; a[i]=l*.86; a[i+1]=l*.82; a[i+2]=l*1.08; } x.putImageData(d,0,0); }); t.rock.wrapS=t.rock.wrapT=T.RepeatWrapping; t.rock.anisotropy=4; }
+  return t; }
 let _st; function stripes(){ return _st||=canvasTex(512,512,(x)=>{ const C=[['#c8323c','#f6e3c2'],['#127f86','#f6e3c2'],['#e39a1c','#7a1f4a'],['#5b2a8c','#f0c04a']]; for(let k=0;k<4;k++){ for(let i=0;i<4;i++){ x.fillStyle=C[k][i%2]; x.fillRect(k*128+i*32,0,32,256); } for(let i=0;i<16;i++){ x.fillStyle=C[k>1?3:k][i%2]; if(k<2) x.fillRect(i*32,256+k*0,0,0); } } for(let i=0;i<16;i++){ x.fillStyle=i%2?'#f6e3c2':'#c8323c'; x.fillRect(i*32,256,32,128); x.fillStyle=i%2?'#f6e3c2':'#127f86'; x.fillRect(i*32,384,32,128); } }); }
 export function makeMaterials(t){
   const S=(o)=>new T.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:0,...o}); const n=k=>new T.Vector2(k,k);
@@ -44,6 +47,12 @@ export function makeMaterials(t){
     mosaic:bendable(S({map:t.mosaic,normalMap:t.mosaic_n,normalScale:n(.8),roughness:.34,envMapIntensity:.55})),
     rooftile:bendable(S({map:t.rooftile,normalMap:t.rooftile_n,normalScale:n(1.0),roughness:.5,envMapIntensity:.5})),
     wetrock:bendable(S({map:t.wall,normalMap:t.wall_n,normalScale:n(1.4),color:'#6f8f92',roughness:.4,envMapIntensity:.7})),
+    forge:bendable(S({map:t.forgewall,normalMap:t.forgewall_n,normalScale:n(1.2),emissiveMap:t.forgewall_e,emissive:'#ff8a3a',emissiveIntensity:3.2,roughness:.75,color:'#c9b9b4'})),
+    forgeB:new T.MeshStandardMaterial({vertexColors:true,map:t.forgewall,normalMap:t.forgewall_n,emissiveMap:t.forgewall_e,emissive:'#ff8a3a',emissiveIntensity:3.4,roughness:.7,color:'#d8c6bc'}),
+    ironfloor:bendable(S({map:t.ironfloor,normalMap:t.ironfloor_n,normalScale:n(1.0),roughness:.62,color:'#ffe9d8'})),
+    rock:bendable(S({map:t.rock,normalMap:t.lavarock_n,normalScale:n(1.6),color:new T.Color(1.25,1.2,1.75),side:T.DoubleSide})),
+    hot:bendable(S({color:'#ff8a2a',emissive:'#ff4a08',emissiveIntensity:1.9})), hotB:new T.MeshStandardMaterial({vertexColors:true,color:'#ff8a2a',emissive:'#ff4a08',emissiveIntensity:1.5}),
+    ironB:new T.MeshStandardMaterial({vertexColors:true,color:'#6a5c5c',roughness:.45,metalness:.55}),
     lamp:bendable(S({color:'#ff9a38',emissive:'#ff7a18',emissiveIntensity:2.6,roughness:.6}),{fade:false}),
     lily:bendable(S({color:'#3f9a45',roughness:.55,side:T.DoubleSide})), petal:bendable(S({color:'#ff6fa8',emissive:'#ff3f86',emissiveIntensity:.22,roughness:.6})), moss:bendable(S({color:'#6fae3a',roughness:.95})),
     bronze:bendable(S({color:'#a8652a',roughness:.38,metalness:.8,envMapIntensity:1.3})), iron:bendable(S({color:'#3a3438',roughness:.5,metalness:.6})),

@@ -8,6 +8,7 @@ A 3D running game for the iPhone (Three.js). Run through a ruined city, then up 
 - `src/world.js`, `hero.js`, `giant.js`, `fx.js`, `audio.js`, `main.js` what you see and hear
 - `blender/city.py` builds all city pieces and the giant's arm in Blender: `python3 blender/city.py city.glb`, then `node tools/city.mjs city.glb`
 - `blender/more.py` pieces for levels 2, 3 and the loot: `python3 blender/more.py more.glb`, then `node tools/city.mjs more.glb public/models/more.glb`
+- `src/level4.js`, `scene4.js`, `blender/forge.py` level 4 (pieces go to `public/models/forge.glb`). `tools/touch4.mjs` plays it with real swipes, `tools/mix.mjs` measures sounds against the music
 - `tools/outfit_fit.py` and `tools/outfit.mjs` put a Meshy outfit without skeleton on the hero's skeleton
 - Tests: `npm test` (all levels), `tools/groundtest.mjs LEVEL`, `tools/chests.mjs`, `tools/touch.mjs`, `tools/touch2.mjs`. Pictures: `tools/shots.mjs`, `tools/end.mjs`, `tools/dress.mjs`, `tools/final.mjs`
 - `tools/models.mjs` makes the Meshy characters light enough for a phone

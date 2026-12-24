@@ -1,11 +1,11 @@
 // The dark crystal: a cluster of real gem shards with light bending inside, a burning core, cracks, and floating pieces.
-import * as T from 'three'; import {geoOf} from './world.js'; import {canvasTex,softDot} from './gfx.js'; import {CRYSTAL_S,groundY} from './level.js';
+import * as T from 'three'; import {geoOf} from './world.js'; import {canvasTex,softDot} from './gfx.js'; import {CRYSTAL_S,LV,groundY} from './level.js';
 const NOISE=`float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
  vec2 vor(vec3 x){ vec3 p=floor(x),f=fract(x); float a=9.,b=9.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){ vec3 g=vec3(float(i),float(j),float(k)); vec3 r=g+vec3(h3(p+g),h3(p+g+7.3),h3(p+g+13.7))-f; float d=dot(r,r); if(d<a){ b=a; a=d; } else if(d<b) b=d; } return sqrt(vec2(a,b)); }
  vec3 cell(vec3 x){ vec3 p=floor(x),f=fract(x); float a=9.,b=9.,id=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){ vec3 g=vec3(float(i),float(j),float(k)); vec3 r=g+vec3(h3(p+g),h3(p+g+7.3),h3(p+g+13.7))-f; float d=dot(r,r); if(d<a){ b=a; a=d; id=h3(p+g+3.1); } else if(d<b) b=d; } return vec3(sqrt(a),sqrt(b),id); }`;
 export class Crystal{
   constructor(world,P){
-    this.g=new T.Group(); this.g.position.set(0,groundY(CRYSTAL_S),-CRYSTAL_S); world.group.add(this.g); this.u={uT:{value:0},uDmg:{value:0},uHit:{value:0},uChg:{value:0},uSun:{value:new T.Vector3(-.42,.45,-.79).normalize()}};
+    this.g=new T.Group(); this.g.position.set(0,groundY(CRYSTAL_S)+(LV.climbTop?LV.climbTop+12.6:0),-CRYSTAL_S); if(LV.climbTop) this.g.rotation.x=Math.PI; world.group.add(this.g); this.u={uT:{value:0},uDmg:{value:0},uHit:{value:0},uChg:{value:0},uSun:{value:new T.Vector3(-.42,.45,-.79).normalize()}};
     const mk=(hue)=>new T.ShaderMaterial({uniforms:{...this.u,uHue:{value:hue}},vertexShader:`varying vec3 vP,vW,vN; void main(){ vP=position; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader:`precision highp float; varying vec3 vP,vW,vN; uniform float uT,uDmg,uHit,uChg,uHue; uniform vec3 uSun; ${NOISE}
       vec3 env(vec3 d){ float y=d.y; vec3 c=mix(vec3(1.5,.62,.34),vec3(.30,.14,.62),smoothstep(-.05,.5,y)); c=mix(c,vec3(.05,.06,.22),smoothstep(.35,1.,y)); c=mix(c,vec3(.17,.05,.09),smoothstep(.0,-.5,y)); float s=max(0.,dot(d,uSun)); c+=vec3(5.,3.,1.5)*pow(s,42.)+vec3(1.1,.5,.25)*pow(s,6.); return c; }

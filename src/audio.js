@@ -1,5 +1,5 @@
 // Music and sounds (all made with ElevenLabs)
-const FILES=['music_run','music_arm','music_title','smash','roar','giantstep','coin','step1','step2','jump','slide','rope','crystal','hit','win','topple','wind','v_start','v_awake','v_arm','v_crystal','punch1','punch2','kick','charge','grunt','v_letgo','music_canal','music_night','chute','zip','boat','bounce','beam','bell','chest','power','flood','v_dam','v_slide','v_seal','v_night','v_eyes','v_bell'];
+const FILES=['music_run','music_arm','music_title','smash','roar','giantstep','coin','step1','step2','jump','slide','rope','crystal','hit','win','topple','wind','v_start','v_awake','v_arm','v_crystal','punch1','punch2','kick','charge','grunt','v_letgo','music_canal','music_night','chute','zip','boat','bounce','beam','bell','chest','power','flood','v_dam','v_slide','v_seal','v_night','v_eyes','v_bell','music_forge','cart','crusher','hammer','lavarise','v_forge','v_run','v_king','v_hand'];
 export class Audio{ constructor(){ this.b={}; this.raw={}; this.on=true; try{ this.on=localStorage.getItem('col_sound')!=='0'; }catch{} }
   async load(step){ await Promise.all(FILES.map(async n=>{ try{ this.raw[n]=await (await fetch(`/audio/${n}.mp3`)).arrayBuffer(); }catch{} step(); })); }
   // must be called from a tap on the iPhone

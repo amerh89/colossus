@@ -1,10 +1,10 @@
 // Puts the Blender pieces together into the level.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {LANE,WALL_X,LV,groundY,ropeOf,zipH,ZIP_HAND,CRYSTAL_S,buildLevel} from './level.js'; import {scene2,Sea} from './scene2.js'; import {scene3} from './scene3.js'; import {bendable,canvasTex,bend} from './gfx.js';
+import {LANE,WALL_X,LV,groundY,ropeOf,zipH,ZIP_HAND,CRYSTAL_S,buildLevel} from './level.js'; import {scene2,Sea} from './scene2.js'; import {scene3} from './scene3.js'; import {scene4} from './scene4.js'; import {bendable,canvasTex,bend} from './gfx.js';
 const CH=40;
 function rng(s){ return ()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
-export async function loadPieces(){ const P={}; for(const f of ['city','more']) await loadInto(P,f); return P; }
+export async function loadPieces(){ const P={}; for(const f of ['city','more','forge']) await loadInto(P,f); return P; }
 async function loadInto(P,file){
   const g=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/${file}.glb`); g.scene.updateMatrixWorld(true);
   g.scene.traverse(o=>{ if(!o.isMesh) return; let n=o; while(n.parent&&n.parent!==g.scene) n=n.parent; const G=o.geometry, N=G.attributes.position.count, pos=new Float32Array(N*3),nor=new Float32Array(N*3),uv=new Float32Array(N*2),col=new Float32Array(N);
@@ -31,11 +31,11 @@ export class World{
     const cuts=[...lv.gaps.map(g=>[g.s0,g.s1]),...lv.smashes.filter(m=>m.kind==='gap').map(m=>[m.s0,m.s1,'brk'])].sort((a,b)=>a[0]-b[0]);
     const roads=(spans)=>{ for(const [s0,s1,b0,b1] of spans){ const n=Math.max(1,Math.round((s1-s0)/10)), k=(s1-s0)/n; for(let i=0;i<n;i++){ const nm=i===n-1&&b1?'road_end':i===0&&b0?'road_start':pick(['road_a','road_b','road_c']); this.put(nm,{s:s0+i*k,sz:k/10,fit:true,mir:nm!=='road_end'&&nm!=='road_start'&&r()<.5}); } } };
     const cutUp=(from,end)=>{ let a=from, after=false; const spans=[]; for(const c of [...cuts,[end,end+1]]){ if(c[1]<=from) continue; spans.push([a,c[0],after,c[2]!=='brk']); a=c[1]; after=c[2]!=='brk'; } return spans; };
-    const ctx={r,lv,pick,cuts,roads,cutUp}; if(LV.id===1){ roads(cutUp(-20,962)); this.scene1(ctx); } else if(LV.id===2) scene2(this,ctx); else scene3(this,ctx);
+    const ctx={r,lv,pick,cuts,roads,cutUp}; if(LV.id===1){ roads(cutUp(-20,962)); this.scene1(ctx); } else if(LV.id===2) scene2(this,ctx); else if(LV.id===3) scene3(this,ctx); else scene4(this,ctx);
     this.breaks=lv.smashes.map((m,i)=>m.kind==='gap'?{i,parts:this.single('road_b',{s:m.s0,sz:(m.s1-m.s0)/10,y:groundY(m.s0)})}:null).filter(Boolean);
     // the pit under a road that will break: dark walls and fire at the bottom, so the hole is impossible to miss
     this.pitGlow=[]; const gt=canvasTex(8,128,(x)=>{ const q=x.createLinearGradient(0,0,0,128); q.addColorStop(0,'rgba(210,20,0,0)'); q.addColorStop(.5,'rgba(225,35,0,.5)'); q.addColorStop(.85,'rgba(255,70,0,.95)'); q.addColorStop(1,'rgba(255,130,20,1)'); x.fillStyle=q; x.fillRect(0,0,8,128); }); const gmat=bendable(new T.MeshBasicMaterial({map:gt,transparent:true,depthWrite:false,fog:false,toneMapped:false,side:T.DoubleSide}),{fade:false});
-    const pits=!LV.arm?[]:[...lv.smashes.map((m,i)=>({...m,i})).filter(m=>m.kind==='gap'),...lv.gaps.filter(g=>g.kind==='gap').map(g=>({s:(g.s0+g.s1)/2,s0:g.s0,s1:g.s1,i:-1}))];
+    const pits=!LV.arm&&!LV.cave?[]:[...lv.smashes.map((m,i)=>({...m,i})).filter(m=>m.kind==='gap'),...lv.gaps.filter(g=>g.kind==='gap'&&(LV.arm||g.s1<150)).map(g=>({s:(g.s0+g.s1)/2,s0:g.s0,s1:g.s1,i:-1}))];
     for(const m of pits){ const y=groundY(m.s), a=-m.s0+.25, b=-m.s1-.25, w=4.15, d=9, U=[[0,0],[1.6,0],[1.6,1.8],[0,1.8]], sh=[.05,.05,.34,.34]; const q=(...p)=>this.quad('wall',m.s,...p,U,sh);
       q([-w,y-d,a],[-w,y-d,b],[-w,y,b],[-w,y,a]); q([w,y-d,b],[w,y-d,a],[w,y,a],[w,y,b]); q([-w,y-d,b],[w,y-d,b],[w,y-.02,b],[-w,y-.02,b]); q([w,y-d,a],[-w,y-d,a],[-w,y-.02,a],[w,y-.02,a]);
       const f=new T.Mesh(new T.PlaneGeometry(w*2,m.s1-m.s0+.6),bendable(new T.MeshBasicMaterial({map:this.M.lava.emissiveMap,color:new T.Color(3.2,1.9,1.2),fog:false}),{fade:false})); f.rotation.x=-Math.PI/2; f.position.set(0,y-3.4,-m.s); const G=new T.Group(); for(const [z,h,dy] of [[b+.06,3.3,-1.75],[(a+b)/2,2.6,.2],[a-.3,1.7,.1]]){ const e=new T.Mesh(new T.PlaneGeometry(w*2,h),gmat); e.position.set(0,y+dy,z); G.add(e); } this.dyn(G,m.s0,m.s1); this.pitGlow.push({i:m.i,G,q:this.dyns[this.dyns.length-1]}); f.geometry.attributes.uv.array.forEach((v,i,A)=>{ A[i]=v*.45; }); this.dyn(f,m.s0,m.s1); }
@@ -54,7 +54,8 @@ export class World{
     for(const g of lv.gaps) if(g.kind==='wall'){ const pg=new T.PlaneGeometry(1.5,9,1,6); const uv=pg.attributes.uv; for(let i=0;i<uv.count;i++){ const u=uv.getX(i),v=uv.getY(i); uv.setXY(i,v*4.2,u); } const m=new T.Mesh(pg,gm); m.rotation.x=-Math.PI/2; m.position.set(g.side*LANE,groundY(g.s0)+.06,-(g.s0-6)); this.dyn(m,g.s0-12,g.s0); }
     // --- obstacles that stand still go straight into the stone of the street
     for(const o of lv.obs){ if(o.smash!=null||o.topple!=null) continue; if(o.kick){ this.crysOb(o); continue; } const y=groundY(o.s), k=o.s; const once=o.row&&o.lane!==0; const R=(n)=>r()*n;
-      if(o.look==='crag') this.put('crag',{x:o.x,s:k,ry:R(6),y:y-.1}); else if(o.look==='chimney') this.put('chimney',{x:o.x,s:k,ry:(r()-.5)*.2}); else if(o.look==='planter'){ if(!o.row) this.put('planter',{x:o.x,s:k}); else if(!once) this.put('planter_row',{s:k}); } else if(o.look==='laundry'){ if(!o.row) this.put('laundry_1',{x:o.x,s:k}); else if(!once) this.put('laundry',{s:k,mir:r()<.5}); } else if(o.look==='lamps'){ const g=lv.gaps.find(g=>g.kind==='zip'&&k>g.s0&&k<g.s1); this.put('lamps',{x:o.x,s:k,y:y+zipH(g,k)}); }
+      if(o.look==='hammer'){} else if(['ore','crate','buffer'].includes(o.look)) this.put(o.look,{x:o.x,s:k,ry:o.look==='buffer'?0:(r()-.5)*.6}); else if(['timber','pipe','pipegate'].includes(o.look)){ if(!once) this.put(o.look,{s:k}); }
+      else if(o.look==='crag') this.put('crag',{x:o.x,s:k,ry:R(6),y:y-.1}); else if(o.look==='chimney') this.put('chimney',{x:o.x,s:k,ry:(r()-.5)*.2}); else if(o.look==='planter'){ if(!o.row) this.put('planter',{x:o.x,s:k}); else if(!once) this.put('planter_row',{s:k}); } else if(o.look==='laundry'){ if(!o.row) this.put('laundry_1',{x:o.x,s:k}); else if(!once) this.put('laundry',{s:k,mir:r()<.5}); } else if(o.look==='lamps'){ const g=lv.gaps.find(g=>g.kind==='zip'&&k>g.s0&&k<g.s1); this.put('lamps',{x:o.x,s:k,y:y+zipH(g,k)}); }
       else if(o.look==='column') { if(!once) this.put('ob_column',{s:k,ry:R(.1)-.05}); }
       else if(o.look==='gate'){ if(!once) { const f=r()<.5; this.put('ob_gate',{s:k,mir:f}); this.put('ivy_c',{x:-3.3,s:k-.55,y:y+4.3,ry:Math.PI/2,sz:.8,sy:.6}); this.put('ivy_c',{x:3.0,s:k-.55,y:y+4.1,ry:Math.PI/2,sz:.7,sy:.55}); } }
       else if(o.look==='spike'){ if(!once) this.put('ob_spike',{s:k,y:y-.0}); }
@@ -135,7 +136,7 @@ export class World{
     const m=new T.Mesh(g,this.lavaMat||=bendable(new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-12,polygonOffsetUnits:-300}))); m.position.set(0,0,-o.s); this.dyn(m,o.s,o.s); }
   single(name,{x=0,s=0,y=null,ry=0,sz=1}){ const g=new T.Group(); for(const q of geoOf(this.P[name])){ const m=new T.Mesh(q.g,this.M[this.mm(q.mat,s,name)]); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; g.add(m); } g.position.set(x,y??groundY(s),-s); g.rotation.y=ry; g.scale.z=sz; g.userData={x,y:g.position.y,z:-s,ry}; this.group.add(g); return g; }
   dyn(m,s0,s1){ m.traverse(o=>{o.frustumCulled=false;}); this.group.add(m); (this.dyns||=[]).push({m,s0,s1}); }
-  update(s,t,armDown=true){ for(const q of this.meshes){ q.m.visible=q.s1>s-14&&q.s0<s+(LV.arm&&s>930?60:LV.id===3?205:235)&&(armDown||q.s0<929); q.m.castShadow=q.cs&&q.s0<s+34; } for(const q of this.dyns) q.m.visible=q.s1>s-14&&q.s0<s+150&&(armDown||q.s0<962); this.chev.offset.x=-t*1.6; if(this.waterN) this.waterN.offset.set(Math.sin(t*.4)*.05,-t*.42); if(this.fallTex) this.fallTex.offset.y=t*1.5; if(this.fireM) this.fireM.uniforms.uT.value=t; this.tick?.(s,t); }
+  update(s,t,armDown=true){ for(const q of this.meshes){ q.m.visible=q.s1>s-14&&q.s0<s+(LV.arm&&s>930?60:LV.id===3?205:235)&&(armDown||q.s0<929); q.m.castShadow=q.cs&&q.s0<s+34; } for(const q of this.dyns) q.m.visible=q.s1>s-14&&q.s0<s+150&&(armDown||q.s0<962); this.chev.offset.x=-t*1.6; if(this.waterN) this.waterN.offset.set(Math.sin(t*.4)*.05,-t*.42); if(this.fallTex) this.fallTex.offset.y=t*1.5; if(this.fireM) this.fireM.uniforms.uT.value=t; if(this.epi){ for(const o of this.group.children) o.visible=o===this.hand; return; } this.tick?.(s,t,this.dt); }
 }
 
 let _soft; const softTex=()=>_soft||=canvasTex(64,64,(x)=>{ const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.4,'rgba(255,255,255,.45)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,64,64); });
