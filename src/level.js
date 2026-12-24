@@ -40,11 +40,6 @@ export function buildLevel(){
   k.sweep=(s,kind,side)=>add(kind==='low'?'low':'bar',s,ALL,kind==='low'?{d:3.2,y1:1.05,hw:1.15,extra:{look:'sweep',row:true,side,kind}}:{d:4.2,y0:1.25,y1:6,hw:1.15,extra:{look:'sweep',row:true,side,kind}});
   // rocks that roll down towards her. For the rules they stand still: the picture lets them arrive at the same moment as she does
   k.roll=(s,l)=>add('tall',s,l,{d:2.6,y1:3,hw:1.05,extra:{look:'boulder'}});
-  // the dive: she flies. Rocks to go around, walls to fly over (up) or under (down)
-  k.dive=(s0,s1)=>gaps.push({kind:'dive',s0,s1});
-  k.drock=(s,l)=>add('tall',s,l,{d:2.4,y0:-3,y1:6,extra:{look:'drock'}});
-  k.dlow=s=>add('low',s,ALL,{d:1.6,y0:-5,y1:2.25,hw:1.15,extra:{look:'dlow',row:true}});
-  k.dbar=s=>add('bar',s,ALL,{d:1.6,y0:1.15,y1:9,hw:1.15,extra:{look:'dbar',row:true}});
   k.zip=(s0,s1)=>gaps.push({kind:'zip',s0,s1});
   k.pad=(s,l,vy=21,o={})=>{ for(const q of [].concat(l)) pads.push({s,lane:q,x:q*LANE,vy,...o}); };
   // --- coins and loot

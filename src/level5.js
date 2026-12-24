@@ -1,29 +1,26 @@
-// Level 5, Colossus: the storm road, he tears the road out of the ground, a dive through the clouds, a run up his back, the last fight and the throw.
+// Level 5, Colossus: the storm road, he tears the road out of the ground, chains across the open sky, a run up his back, the last fight and the throw.
 export default {
-  id:5, name:'Colossus', line:'The storm is him.', storm:true, strikeS:1080, crystalS:1092, music:'music_storm', vStart:'v_storm', finale:true, lines:[[214,'v_tear'],[424,'v_dive'],[708,'v_back']],
+  id:5, name:'Colossus', line:'The storm is him.', storm:true, strikeS:1080, crystalS:1092, music:'music_storm', vStart:'v_storm', finale:true, lines:[[214,'v_tear'],[416,'v_dive'],[700,'v_back']],
   // height of the road. The same numbers are read by blender/body.py
-  H:[[-60,0],[236,0],[246,2.2],[392,70.8],[404,76],[424,78],[446,72],[676,-106],[692,-112],[704,-112],[757,-92],[783,-80],[835,-61],[874,-46],[926,-16],[978,4],[1030,29],[1072,55],[1090,61],[1140,61.5]], smoothTo:230,
-  lift:{s0:236,s1:246,a:.22,b:.47,from:192,to:226}, body:700,
-  checkpoints:[0,229,396,701,1072], speed:[14,2.6,700,17.2],
-  places:[{s:4,name:'The Storm Road'},{s:232,name:'He Tears the Road'},{s:410,name:'The Dive'},{s:712,name:'His Back'},{s:1062,name:'The Last Crystal'}],
-  waves:[[80,'ring'],[60,'sweep'],[38,'ring'],[18,'sweep']], winTag:'The Ruined City is free', winTitle:'You freed the giant', coinGoal:230,
-  build(k){ const {tall,low,bar,gate,lava,gap,wall,line,arc,weave,hint,crys,smash,beam,sweep,roll,dive,drock,dlow,dbar,chest,power,ALL}=k; const R={look:'rock'}, F={look:'fin'};
+  H:[[-60,0],[236,0],[246,2.2],[392,70.8],[404,75],[478,54],[518,54],[592,28],[630,28],[690,-2],[704,-2],[757,18],[783,30],[835,49],[874,64],[926,94],[978,114],[1030,139],[1072,165],[1090,171],[1140,171.5]], smoothTo:230,
+  lift:{s0:236,s1:246,a:.22,b:.47,from:192,to:226}, isles:[[478,518],[592,630]],
+  checkpoints:[0,229,484,701,1072], speed:[13.6,2.2,700,16.2],
+  places:[{s:4,name:'The Storm Road'},{s:232,name:'He Tears the Road'},{s:412,name:'The Long Chains'},{s:700,name:'His Back'},{s:1062,name:'The Last Crystal'}],
+  waves:[[72,'ring'],[42,'sweep'],[18,'ring']], winTag:'The Ruined City is free', winTitle:'You freed the giant', coinGoal:210,
+  build(k){ const {tall,low,bar,gate,lava,gap,wall,line,arc,weave,hint,crys,smash,beam,sweep,roll,zip,chest,power,ALL}=k; const F={look:'fin'}, G={look:'zgem'};
   // ========== 1. The Storm Road: his hands drag across it ==========
-  line(0,12,7); weave(0,1,30,4); tall(42,0); line(1,40,4); weave(1,0,51,4);
-  hint({s:52,act:'up',text:'Jump over his fingers'}); sweep(74,'low',1); arc(0,74,6,2.4); arc(-1,74,6,2.4); hint({s:82,act:'down',text:'Slide under his hand'}); sweep(103,'high',-1); line(0,94,7,2.6,.6);
-  crys(121,[0,1]); tall(121,-1); line(0,112,4); line(0,124,3); gap(137,143); arc(0,140,6,2.3); smash(160,[0,1]); weave(0,-1,147,5); line(-1,159,4); sweep(178,'low',-1); arc(-1,178,6,2.4); arc(0,178,6,2.4); sweep(198,'high',1); line(0,189,7,2.6,.6); power(212,0,'magnet'); line(0,216,6);
-  // ========== 2. He tears the road out of the ground: rocks roll down, his eyes burn ==========
-  hint({s:236,act:'side',text:'Rocks! Get out of the way'}); line(0,234,6); roll(262,0); weave(0,-1,250,4); line(-1,260,5); roll(280,[-1,1]); weave(-1,0,270,4); line(0,280,4); roll(298,[-1,0]); weave(0,1,288,4); line(1,298,4); chest(292,-1,.1);
-  gap(311,317); arc(1,314,6,2.3); arc(0,314,6,2.3); beam(334,[0,1]); weave(1,-1,320,6); line(-1,334,4); beam(350,[-1,0]); weave(-1,1,340,5,2.4); line(1,351,3); roll(367,[0,1]); weave(1,-1,356,5,2.2); line(-1,367,4); low(383,ALL,{look:'rockrow',row:true}); arc(-1,383,5,2.3); arc(0,383,5,2.3);
-  hint({s:389,act:'up',text:'Jump!'}); line(0,391,5,2.6);
-  // ========== 3. The Dive ==========
-  dive(404,690); for(const l of [-1,0,1]) line(l,415,4,3.2,1.6); drock(446,0); weave(0,1,428,5,3.4,1.6); line(1,443,4,3.2,1.6); drock(470,[0,1]); weave(1,-1,454,6,3.2,1.6); line(-1,473,4,3.2,1.6); weave(-1,0,487,5,3.4,1.6); line(0,506,4,3.2,1.6);
-  hint({s:506,act:'up',text:'Swipe up to fly higher'}); dlow(534); arc(0,534,6,3,2.6); arc(1,534,6,3,2.6); arc(-1,534,6,3,2.6); hint({s:541,act:'down',text:'Swipe down to dive lower'}); dbar(565); line(0,556,7,3,.5); line(1,556,7,3,.5); line(-1,556,7,3,.5);
-  crys(590,ALL); line(0,580,3,3,1.6); line(0,594,3,3,1.6); drock(612,[-1,0]); weave(0,1,601,4,3,1.6); line(1,612,3,3,1.6); dlow(632); chest(634,-1,3.0); arc(0,632,6,3,2.6); arc(1,632,6,3,2.6); drock(652,[0,1]); weave(1,-1,640,5,2.8,1.6); line(-1,653,3,3,1.6); crys(671,ALL); line(0,664,2,3,1.6); line(0,677,4,3,1.2);
+  line(0,12,8); tall(44,0); weave(0,1,33,4); line(1,44,4);
+  hint({s:52,act:'up',text:'Jump over his fingers'}); weave(1,0,55,4); sweep(76,'low',1); arc(0,76,6,2.4); hint({s:86,act:'down',text:'Slide under his hand'}); sweep(108,'high',-1); line(0,98,8,2.6,.6);
+  tall(134,[-1,0]); weave(0,1,121,5); line(1,134,4); sweep(160,'low',-1); weave(1,0,146,4); arc(0,160,6,2.4); sweep(188,'high',1); line(0,178,8,2.6,.6); line(0,204,8);
+  // ========== 2. He tears the road out of the ground: rocks roll down ==========
+  hint({s:234,act:'side',text:'Rocks! Get out of the way'}); line(0,232,7); roll(266,0); weave(0,-1,253,4); line(-1,264,6); power(284,-1,'magnet'); roll(294,[-1,1]); weave(-1,0,280,4); line(0,292,5); chest(309,1,.1); roll(322,[0,1]); weave(0,-1,308,5); line(-1,321,5); gap(341,347); arc(-1,344,6,2.3); arc(0,344,6,2.3); roll(368,[-1,0]); weave(-1,1,354,5,2.6); line(1,368,5);
+  // ========== 3. The Long Chains: three lines through the open sky, down to his back ==========
+  hint({s:386,act:'up',text:'Jump and grab the chain'}); line(0,384,6,3); zip(404,478); hint({s:414,act:'side',text:'Swipe to change chains'}); line(0,412,5,3); tall(444,0,G); weave(0,1,428,5,3); line(1,444,5,3);
+  line(0,482,3); crys(498,ALL); line(0,502,5); zip(518,592); line(0,524,3,3); tall(544,[-1,0],G); weave(0,1,532,5,3); line(1,547,3,3); tall(570,[0,1],G); weave(1,-1,556,5,3); line(-1,571,5,3); chest(585,1,1.1);
+  line(0,596,3); low(612,ALL,{look:'rockrow',row:true}); arc(0,612,5,2.3); arc(1,612,5,2.3); zip(630,690); line(0,637,3,3); tall(660,[0],G); weave(0,-1,645,5,3); line(-1,661,6,3); 
   // ========== 4. His back ==========
-  line(0,708,5); lava(726); arc(0,726); arc(1,726); tall(742,[0,1],F); weave(0,-1,730,4); line(-1,741,4); gate(759,{look:'rib'}); line(-1,749,3); line(0,753,6,2.6,.6); gap(775,782); arc(0,778.5,6,2.4,2.2); arc(1,778.5,6,2.4,2.2); roll(799,[-1,0]); weave(0,1,787,4); line(1,798,4);
-  smash(818,[0,1]); weave(1,-1,806,5,2.4); line(-1,818,4); crys(834,ALL); line(-1,827,2); hint({s:838,act:'wallR',text:'Go right, then jump at the wall'}); weave(-1,1,837,5,2.6); wall(856,882,1); line(1,886,3); lava(899,3); arc(1,899); arc(0,899); 
-  roll(916,[0,1]); weave(1,-1,902,5,2.6); line(-1,915,4); gate(934,{look:'rib'}); line(-1,925,3); line(0,929,6,2.6,.6); smash(953,[-1,0]); weave(0,1,941,4); line(1,952,4); chest(967,-1,.1);
-  // he turns his head and looks back at her
-  beam(977,[1]); weave(1,0,965,4,2.4); line(0,977,3); beam(992,[-1,0]); weave(0,1,982,4,2.4); line(1,992,3); beam(1008,[0,1]); weave(1,-1,997,5,2.4); line(-1,1009,3); gate(1024,{look:'rib'}); line(-1,1016,7,2.6,.6); power(1032,-1,'shield'); roll(1041,[-1,0]); weave(-1,1,1031,4,2.6); line(1,1041,4); crys(1056,ALL); crys(1068,ALL); line(0,1048,3); line(0,1059,3); line(0,1071,3);
+  line(0,704,7); tall(738,0,F); weave(0,1,724,5); line(1,738,5); gate(764,{look:'rib'}); weave(1,0,752,3); line(0,759,6,2.6,.6); gap(784,791); arc(0,787.5,6,2.4,2.2); arc(-1,787.5,6,2.4,2.2); roll(816,[-1,0]); weave(0,1,802,5); line(1,816,5);
+  hint({s:834,act:'wallR',text:'Go right, then jump at the wall'}); line(1,834,5,3); wall(856,882,1); line(1,886,3); weave(1,0,895,4); lava(914,3); arc(0,914); arc(1,914); smash(940,[0,1]); weave(0,-1,924,5,2.8); line(-1,940,5); chest(955,-1,.1);
+  // his head comes up and he looks back at her
+  gate(972,{look:'rib'}); weave(-1,0,960,3); line(0,966,6,2.6,.6); beam(998,[0,1]); weave(0,-1,984,5); line(-1,998,5); beam(1026,[-1,0]); weave(-1,1,1012,5,2.8); line(1,1027,5); power(1040,1,'shield'); crys(1056,ALL); weave(1,0,1044,4,2.6); line(0,1060,6);
   } };

@@ -43,6 +43,7 @@ export function makeMaterials(t){
     banner:bendable(S({map:t.banner,side:T.DoubleSide,roughness:.85,emissiveMap:t.banner,emissive:'#ffffff',emissiveIntensity:.22})), canopy:bendable(S({map:stripes(),side:T.DoubleSide,roughness:.85,emissiveMap:stripes(),emissive:'#ffffff',emissiveIntensity:.18})),
     lava:bendable(S({map:t.lavarock,normalMap:t.lavarock_n,normalScale:n(1.3),emissiveMap:t.lavarock_e,emissive:'#ff5a14',emissiveIntensity:1.6,color:new T.Color(1.6,1.4,1.2)})),
     arm:noBendFog(S({map:t.lavarock,normalMap:t.lavarock_n,normalScale:n(1.4),emissiveMap:t.lavarock_e,emissive:'#ff5a14',emissiveIntensity:1.5,color:new T.Color(1.75,1.5,1.25)}),.4),
+    bone:bendable(S({map:t.wall,normalMap:t.wall_n,normalScale:n(.9),color:new T.Color(1.35,1.22,1.0),emissive:'#6a5a48',emissiveIntensity:.35,roughness:.8})),
     relief:bendable(S({map:t.relief,normalMap:t.relief_n,normalScale:n(1.1),roughness:.8})),
     mosaic:bendable(S({map:t.mosaic,normalMap:t.mosaic_n,normalScale:n(.8),roughness:.34,envMapIntensity:.55})),
     rooftile:bendable(S({map:t.rooftile,normalMap:t.rooftile_n,normalScale:n(1.0),roughness:.5,envMapIntensity:.5})),

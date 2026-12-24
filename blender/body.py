@@ -1,4 +1,4 @@
-"""Pieces for level 5 (Colossus): the giant's back, his hands, the rocks of the dive.  python3 blender/body.py out.glb
+"""Pieces for level 5 (Colossus): the giant's back, his hands, floating stones.  python3 blender/body.py out.glb
 The shape of his back comes from giant_back.json (measured on the real giant model), the road heights and holes from src/level5.js."""
 import sys,re,json
 D=__file__.rsplit('/',1)[0]; SRC=open(D+'/city.py').read(); HEAD,REST=SRC.split('# ---------- road, 10 m long',1); BAKE='# ---------- soft shade baked'+REST.split('# ---------- soft shade baked',1)[1]
@@ -19,11 +19,11 @@ def height(x,s):
     X=abs(x); y=H(s)
     if X>4.2: n=noise.noise(Vector((x*.16,s*.13,3.1))); m=noise.noise(Vector((x*.45,s*.4,7.7))); y+=(n*3.6+m*1.5)*sst(4.2,12,X)+.9*sst(4.2,6.5,X)-sst(8,30,X)*3
     else: y+=noise.noise(Vector((x*.5,s*.5,1)))*.05-.02
-    r=real(x,s); w=sst(10,62,X); y=y*(1-w)+max(r,H(s)-60)*w
+    r=real(x,s); w=sst(10,70,X); y=y*(1-w)+max(r,H(s)-60)*w
     for a,b,wd in CUT:
         if a<=s<=b and X<wd: y=min(y,H(s)-10)
     return y
-XS=[0,1.4,2.8,3.95,4.7,5.7,7,9,12,16,21,28,36,47,59,72]; XS=[-x for x in XS[:0:-1]]+XS
+XS=[0,1.4,2.8,3.95,4.7,5.7,7,9,12,16,21,28,36,47,59,74,92]; XS=[-x for x in XS[:0:-1]]+XS
 S0,S1,L=690,1140,45; rows=[S0+2.5*i for i in range(int((S1-S0)/2.5)+1)]
 for a,b,_ in CUT: rows=[r for r in rows if not(a-.6<r<a+.6 or b-.6<r<b+.6)]+[a-.02,a+.03,b-.03,b+.02]
 rows=sorted(rows)
@@ -86,14 +86,7 @@ for i,z in enumerate((-5.0,-1.7,1.6,4.9)):
 p.rock((9.0,-6.0,0),(7,9,14),m='lava',sub=3,rough=.15,seed=530); 
 for j in range(7): p.rock((11+3.2*j,-11-5.2*j,-1.5*j),(11,9.5,12),m='lava',sub=2,rough=.2,seed=540+j)
 fin(p)
-# ---------- pieces that fall with her in the dive ----------
-p=P('d_rock'); random.seed(60); p.rock((0,1.5,0),(2.3,6.6,2.6),m='wall',sub=2,rough=.38,seed=61); p.rock((.3,-1.2,.2),(1.7,3.2,1.8),m='wall',sub=2,rough=.4,seed=62); p.box((-.1,3.9,.2),(1.7,.5,1.9),m='relief',rot=eul(.1,.3,.12)); p.rock((-.2,4.6,0),(1.6,1.6,1.7),m='wall',sub=1,rough=.4,seed=63); fin(p)
-p=P('d_low'); random.seed(64); p.box((0,-1.35,0),(8.8,6.3,1.3),m='relief',bev=.1,cuts=2,jit=.1); p.box((0,1.72,0),(9.3,.30,1.7),bev=.06)
-for i in range(7): p.rock((-4.2+i*1.4,-4.6+random.uniform(-.6,.4),0),(2.0,2.2,1.6),m='wall',sub=1,rough=.4,seed=70+i)
-fin(p)
-p=P('d_bar'); random.seed(65); p.box((0,4.6,0),(8.8,5.6,1.3),m='relief',bev=.1,cuts=2,jit=.1); p.box((0,1.55,0),(9.3,.5,1.7),bev=.06); p.box((0,7.6,0),(9.4,.5,1.8),bev=.06)
-for i in range(7): p.rock((-4.2+i*1.4,8.6+random.uniform(-.4,.6),0),(2.0,2.2,1.6),m='wall',sub=1,rough=.4,seed=80+i)
-fin(p)
+# ---------- stones that float in the storm ----------
 for k in range(3): p=P('float_%s'%'abc'[k]); q=(2.2,3.4,5.0)[k]; p.rock((0,0,0),(q*1.5,q*1.1,q*1.3),m='wall',sub=2,rough=.4,seed=90+k); p.rock((q*.2,-q*.6,0),(q,q*1.3,q*.9),m='wall',sub=2,rough=.4,seed=95+k); p.box((0,q*.5,0),(q*1.25,q*.16,q*1.05),m='paving',bev=.1); fin(p)
 BAKE=BAKE.replace("startswith(('ob_',","startswith(('fin_','rockrow','boulder',").replace("('arm','fistarm','house','tower')","('back_','sweep','grip','d_','rib','finwall')").replace("w.light_settings.distance=6.0","w.light_settings.distance=5.0")
 exec(compile(BAKE,'city-bake','exec'))
