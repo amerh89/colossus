@@ -1,6 +1,6 @@
 // What all levels share: lanes, the current level, the height of the road, and the building blocks of a level.
-import L1 from './level1.js'; import L2 from './level2.js'; import L3 from './level3.js'; import L4 from './level4.js';
-export const LEVELS=[L1,L2,L3,L4];
+import L1 from './level1.js'; import L2 from './level2.js'; import L3 from './level3.js'; import L4 from './level4.js'; import L5 from './level5.js';
+export const LEVELS=[L1,L2,L3,L4,L5];
 export const LANE=2.3;          // distance between lanes
 export const WALL_X=4.35;       // where wall-run walls stand
 export let LV=L1, ARM_S, STRIKE_S, CRYSTAL_S, CHECKPOINTS, PLACES; let H;
@@ -36,6 +36,15 @@ export function buildLevel(){
   k.water=(s0,s1,plats,o={})=>gaps.push({kind:'water',s0,s1,...o,plats:plats.map(([a,b,l,look])=>({s0:a,s1:b,lanes:l==='all'?ALL:[].concat(l),look}))});
   // forge hammers: the ones over `shut` come down for good before she arrives, the one over `open` lifts and stays up
   k.hammer=(s,shut,open)=>{ add('tall',s,shut,{d:2.6,y1:4,hw:1.0,extra:{look:'hammer'}}); (hammers.push({s,shut:[].concat(shut),open})); };
+  // the giant's hand drags over the road from one side: low = fingers on the stone (jump), high = the hand hangs over it (slide)
+  k.sweep=(s,kind,side)=>add(kind==='low'?'low':'bar',s,ALL,kind==='low'?{d:3.2,y1:1.05,hw:1.15,extra:{look:'sweep',row:true,side,kind}}:{d:4.2,y0:1.25,y1:6,hw:1.15,extra:{look:'sweep',row:true,side,kind}});
+  // rocks that roll down towards her. For the rules they stand still: the picture lets them arrive at the same moment as she does
+  k.roll=(s,l)=>add('tall',s,l,{d:2.6,y1:3,hw:1.05,extra:{look:'boulder'}});
+  // the dive: she flies. Rocks to go around, walls to fly over (up) or under (down)
+  k.dive=(s0,s1)=>gaps.push({kind:'dive',s0,s1});
+  k.drock=(s,l)=>add('tall',s,l,{d:2.4,y0:-3,y1:6,extra:{look:'drock'}});
+  k.dlow=s=>add('low',s,ALL,{d:1.6,y0:-5,y1:2.25,hw:1.15,extra:{look:'dlow',row:true}});
+  k.dbar=s=>add('bar',s,ALL,{d:1.6,y0:1.15,y1:9,hw:1.15,extra:{look:'dbar',row:true}});
   k.zip=(s0,s1)=>gaps.push({kind:'zip',s0,s1});
   k.pad=(s,l,vy=21,o={})=>{ for(const q of [].concat(l)) pads.push({s,lane:q,x:q*LANE,vy,...o}); };
   // --- coins and loot

@@ -1,18 +1,18 @@
 // Drawing basics: renderer, stone materials, the gentle bend of the world, sky.
 import * as T from 'three';
-export const bend={ uK:{value:new T.Vector2(0,-0.0005)}, uP:{value:new T.Vector3()}, uG:{value:0} };
+export const bend={ uK:{value:new T.Vector2(0,-0.0005)}, uP:{value:new T.Vector3()}, uG:{value:0}, uL:{value:new T.Vector4(236,.22,246,.47)}, uLk:{value:1} };
 export const FOG=new T.Color('#d98d72');
 // Every city material is bent a little with distance, so the road curves like a real street
 export function bendable(m,{fog=1,fade=true}={}){
-  m.onBeforeCompile=sh=>{ sh.uniforms.uK=bend.uK; sh.uniforms.uP=bend.uP;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec2 uK; uniform vec3 uP; varying vec3 vWp;')
+  m.onBeforeCompile=sh=>{ sh.uniforms.uK=bend.uK; sh.uniforms.uP=bend.uP; sh.uniforms.uL=bend.uL; sh.uniforms.uLk=bend.uLk;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec2 uK; uniform vec3 uP; uniform vec4 uL; uniform float uLk; varying vec3 vWp;')
       .replace('#include <project_vertex>',`#include <project_vertex>
       { vec4 bw=vec4(transformed,1.0);
         #ifdef USE_INSTANCING
           bw=instanceMatrix*bw;
         #endif
         bw=modelMatrix*bw; vWp=bw.xyz; float bd=max(0.0,uP.z-bw.z-6.0); float bq=bd<150.0?bd*bd:22500.0+300.0*(bd-150.0);
-        mvPosition.xyz+=(viewMatrix*vec4(uK.x*bq,uK.y*bq,0.0,0.0)).xyz; gl_Position=projectionMatrix*mvPosition; }`);
+        mvPosition.xyz+=(viewMatrix*vec4(uK.x*bq,uK.y*bq+(uLk-1.0)*min(76.0,max(0.0,max((-bw.z-uL.x)*uL.y,(-bw.z-uL.z)*uL.w+(uL.z-uL.x)*uL.y))),0.0,0.0)).xyz; gl_Position=projectionMatrix*mvPosition; }`);
     // stone that comes between the camera and the hero melts away so she is never hidden
     if(fade) sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uP; varying vec3 vWp;').replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
       { float q=smoothstep(-1.7,0.5,vWp.z-uP.z)*smoothstep(0.9,1.5,vWp.y-uP.w0)*(1.0-smoothstep(3.9,4.6,abs(vWp.x))); if(q>0.0){ float d=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))); if(d<q*1.02) discard; } }`.replace('uP.w0','uG')).replace('uniform vec3 uP; varying','uniform vec3 uP; uniform float uG; varying'); sh.uniforms.uG=bend.uG;
@@ -24,7 +24,7 @@ export function makeRenderer(canvas){
   const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
   r.toneMapping=T.NoToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap; return r; }
 export async function loadTextures(onStep){
-  const L=new T.TextureLoader(), t={}; const list={paving:1,wall:1,facade:1,lavarock:1,paving_n:0,wall_n:0,facade_n:0,lavarock_n:0,lavarock_e:1,sky:1,ground:1,ground_n:0,facade_e:1,banner:1,valley:1,ivy:2,palm:2,relief:1,relief_n:0,rooftile:1,rooftile_n:0,mosaic:1,mosaic_n:0,skyday:1,skynight:1,cave:1,forgewall:1,forgewall_n:0,forgewall_e:1,ironfloor:1,ironfloor_n:0};
+  const L=new T.TextureLoader(), t={}; const list={paving:1,wall:1,facade:1,lavarock:1,paving_n:0,wall_n:0,facade_n:0,lavarock_n:0,lavarock_e:1,sky:1,ground:1,ground_n:0,facade_e:1,banner:1,valley:1,ivy:2,palm:2,relief:1,relief_n:0,rooftile:1,rooftile_n:0,mosaic:1,mosaic_n:0,skyday:1,skynight:1,skystorm:1,cave:1,forgewall:1,forgewall_n:0,forgewall_e:1,ironfloor:1,ironfloor_n:0};
   await Promise.all(Object.entries(list).map(async([n,c])=>{ const x=await L.loadAsync(`/tex/${n}.${c===2?'webp':'jpg'}`); x.wrapS=x.wrapT=T.RepeatWrapping; x.anisotropy=4; if(c) x.colorSpace=T.SRGBColorSpace; t[n]=x; onStep(); }));
   // cool violet rock for the caves: the dark lava rock without its red cracks
   { const im=t.lavarock.image; t.rock=canvasTex(512,512,(x)=>{ x.drawImage(im,0,0,512,512); const d=x.getImageData(0,0,512,512), a=d.data; for(let i=0;i<a.length;i+=4){ const l=Math.min(a[i],(a[i+1]+a[i+2])*.62+8)*1.55+16; a[i]=l*.86; a[i+1]=l*.82; a[i+2]=l*1.08; } x.putImageData(d,0,0); }); t.rock.wrapS=t.rock.wrapT=T.RepeatWrapping; t.rock.anisotropy=4; }

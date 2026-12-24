@@ -1,10 +1,10 @@
 // Puts the Blender pieces together into the level.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {LANE,WALL_X,LV,groundY,ropeOf,zipH,ZIP_HAND,CRYSTAL_S,buildLevel} from './level.js'; import {scene2,Sea} from './scene2.js'; import {scene3} from './scene3.js'; import {scene4} from './scene4.js'; import {bendable,canvasTex,bend} from './gfx.js';
+import {LANE,WALL_X,LV,groundY,ropeOf,zipH,ZIP_HAND,CRYSTAL_S,buildLevel} from './level.js'; import {scene2,Sea} from './scene2.js'; import {scene3} from './scene3.js'; import {scene4} from './scene4.js'; import {scene5} from './scene5.js'; import {bendable,canvasTex,bend} from './gfx.js';
 const CH=40;
 function rng(s){ return ()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
-export async function loadPieces(){ const P={}; for(const f of ['city','more','forge']) await loadInto(P,f); return P; }
+export async function loadPieces(){ const P={}; for(const f of ['city','more','forge','body']) await loadInto(P,f); return P; }
 async function loadInto(P,file){
   const g=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/${file}.glb`); g.scene.updateMatrixWorld(true);
   g.scene.traverse(o=>{ if(!o.isMesh) return; let n=o; while(n.parent&&n.parent!==g.scene) n=n.parent; const G=o.geometry, N=G.attributes.position.count, pos=new Float32Array(N*3),nor=new Float32Array(N*3),uv=new Float32Array(N*2),col=new Float32Array(N);
@@ -31,7 +31,7 @@ export class World{
     const cuts=[...lv.gaps.map(g=>[g.s0,g.s1]),...lv.smashes.filter(m=>m.kind==='gap').map(m=>[m.s0,m.s1,'brk'])].sort((a,b)=>a[0]-b[0]);
     const roads=(spans)=>{ for(const [s0,s1,b0,b1] of spans){ const n=Math.max(1,Math.round((s1-s0)/10)), k=(s1-s0)/n; for(let i=0;i<n;i++){ const nm=i===n-1&&b1?'road_end':i===0&&b0?'road_start':pick(['road_a','road_b','road_c']); this.put(nm,{s:s0+i*k,sz:k/10,fit:true,mir:nm!=='road_end'&&nm!=='road_start'&&r()<.5}); } } };
     const cutUp=(from,end)=>{ let a=from, after=false; const spans=[]; for(const c of [...cuts,[end,end+1]]){ if(c[1]<=from) continue; spans.push([a,c[0],after,c[2]!=='brk']); a=c[1]; after=c[2]!=='brk'; } return spans; };
-    const ctx={r,lv,pick,cuts,roads,cutUp}; if(LV.id===1){ roads(cutUp(-20,962)); this.scene1(ctx); } else if(LV.id===2) scene2(this,ctx); else if(LV.id===3) scene3(this,ctx); else scene4(this,ctx);
+    const ctx={r,lv,pick,cuts,roads,cutUp}; if(LV.id===1){ roads(cutUp(-20,962)); this.scene1(ctx); } else if(LV.id===2) scene2(this,ctx); else if(LV.id===3) scene3(this,ctx); else if(LV.id===4) scene4(this,ctx); else scene5(this,ctx);
     this.breaks=lv.smashes.map((m,i)=>m.kind==='gap'?{i,parts:this.single('road_b',{s:m.s0,sz:(m.s1-m.s0)/10,y:groundY(m.s0)})}:null).filter(Boolean);
     // the pit under a road that will break: dark walls and fire at the bottom, so the hole is impossible to miss
     this.pitGlow=[]; const gt=canvasTex(8,128,(x)=>{ const q=x.createLinearGradient(0,0,0,128); q.addColorStop(0,'rgba(210,20,0,0)'); q.addColorStop(.5,'rgba(225,35,0,.5)'); q.addColorStop(.85,'rgba(255,70,0,.95)'); q.addColorStop(1,'rgba(255,130,20,1)'); x.fillStyle=q; x.fillRect(0,0,8,128); }); const gmat=bendable(new T.MeshBasicMaterial({map:gt,transparent:true,depthWrite:false,fog:false,toneMapped:false,side:T.DoubleSide}),{fade:false});
@@ -45,7 +45,7 @@ export class World{
     this.ropes=[];
     for(const g of lv.gaps) if(g.kind==='zip'){ this.put('zip_post',{s:g.s0-.8}); this.put('zip_post',{s:g.s1+1.2}); for(const l of [-1,0,1]){ const pts=[]; for(let i=0;i<=24;i++){ const q=g.s0-.8+(g.s1-g.s0+2)*i/24; pts.push(new T.Vector3(l*LANE,groundY(q)+zipH(g,q)+ZIP_HAND,-q)); } this.dyn(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),48,.03,5),this.cableM||=bendable(new T.MeshBasicMaterial({color:'#c89a5c',fog:true}),{fade:false})),g.s0,g.s1); } }
     for(const g of lv.gaps){
-      if(g.kind==='wall'){ const n=Math.ceil((g.s1-g.s0+7)/5); for(let i=0;i<n;i++) this.put('runwall',{x:g.side*WALL_X,s:g.s0-3.5+i*5,y:groundY(g.s0),mir:g.side<0,uvShift:0});
+      if(g.kind==='wall'){ const n=Math.ceil((g.s1-g.s0+7)/5); for(let i=0;i<n;i++) this.put(this.wallPiece||'runwall',{x:g.side*WALL_X,s:g.s0-3.5+i*5,y:groundY(g.s0),mir:g.side<0,uvShift:0});
         const len=g.s1-g.s0+2, pg=new T.PlaneGeometry(len,1.25,24,1); const m=new T.Mesh(pg,gm); const uv=pg.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*len/2.2*(g.side>0?1:-1)); m.position.set(g.side*(WALL_X-.09),groundY(g.s0)+1.95,-(g.s0+g.s1)/2); m.rotation.y=-g.side*Math.PI/2; this.dyn(m,g.s0,g.s1); }
       if(g.kind==='rope'){ const R=ropeOf(g), y=groundY(g.s0); this.put('ropeframe',{s:R.mid,y:R.py-16.0});
         const rope=new T.Group(); const seg=new T.Mesh(new T.CylinderGeometry(.075,.075,R.L-1.0,6),bendable(new T.MeshStandardMaterial({color:'#b58a55',roughness:1}),{fade:false})); seg.position.y=-(R.L-1.0)/2; const ring=new T.Mesh(new T.TorusGeometry(.36,.075,8,20),bendable(new T.MeshStandardMaterial({color:'#ffd77a',emissive:'#ff9010',emissiveIntensity:.55,roughness:.4,metalness:.4}),{fade:false})); ring.position.y=-R.L+.62; rope.add(seg,ring); rope.position.set(0,R.py,-R.mid); this.dyn(rope,g.s0,g.s1); this.ropes.push({g,R,rope,th:R.a,w:0}); }
@@ -54,7 +54,7 @@ export class World{
     for(const g of lv.gaps) if(g.kind==='wall'){ const pg=new T.PlaneGeometry(1.5,9,1,6); const uv=pg.attributes.uv; for(let i=0;i<uv.count;i++){ const u=uv.getX(i),v=uv.getY(i); uv.setXY(i,v*4.2,u); } const m=new T.Mesh(pg,gm); m.rotation.x=-Math.PI/2; m.position.set(g.side*LANE,groundY(g.s0)+.06,-(g.s0-6)); this.dyn(m,g.s0-12,g.s0); }
     // --- obstacles that stand still go straight into the stone of the street
     for(const o of lv.obs){ if(o.smash!=null||o.topple!=null) continue; if(o.kick){ this.crysOb(o); continue; } const y=groundY(o.s), k=o.s; const once=o.row&&o.lane!==0; const R=(n)=>r()*n;
-      if(o.look==='hammer'){} else if(['ore','crate','buffer'].includes(o.look)) this.put(o.look,{x:o.x,s:k,ry:o.look==='buffer'?0:(r()-.5)*.6}); else if(['timber','pipe','pipegate'].includes(o.look)){ if(!once) this.put(o.look,{s:k}); }
+      if(['hammer','sweep','boulder','drock','dlow','dbar'].includes(o.look)){} else if(o.look==='fin') this.put('fin_ob',{x:o.x,s:k,ry:(r()-.5)*.5,mir:r()<.5}); else if(o.look==='rib'||o.look==='rockrow'){ if(!once) this.put(o.look,{s:k,mir:r()<.5}); } else if(['ore','crate','buffer'].includes(o.look)) this.put(o.look,{x:o.x,s:k,ry:o.look==='buffer'?0:(r()-.5)*.6}); else if(['timber','pipe','pipegate'].includes(o.look)){ if(!once) this.put(o.look,{s:k}); }
       else if(o.look==='crag') this.put('crag',{x:o.x,s:k,ry:R(6),y:y-.1}); else if(o.look==='chimney') this.put('chimney',{x:o.x,s:k,ry:(r()-.5)*.2}); else if(o.look==='planter'){ if(!o.row) this.put('planter',{x:o.x,s:k}); else if(!once) this.put('planter_row',{s:k}); } else if(o.look==='laundry'){ if(!o.row) this.put('laundry_1',{x:o.x,s:k}); else if(!once) this.put('laundry',{s:k,mir:r()<.5}); } else if(o.look==='lamps'){ const g=lv.gaps.find(g=>g.kind==='zip'&&k>g.s0&&k<g.s1); this.put('lamps',{x:o.x,s:k,y:y+zipH(g,k)}); }
       else if(o.look==='column') { if(!once) this.put('ob_column',{s:k,ry:R(.1)-.05}); }
       else if(o.look==='gate'){ if(!once) { const f=r()<.5; this.put('ob_gate',{s:k,mir:f}); this.put('ivy_c',{x:-3.3,s:k-.55,y:y+4.3,ry:Math.PI/2,sz:.8,sy:.6}); this.put('ivy_c',{x:3.0,s:k-.55,y:y+4.1,ry:Math.PI/2,sz:.7,sy:.55}); } }
@@ -73,7 +73,7 @@ export class World{
     }
     this.makeFires();
     // --- falling and moving pieces
-    this.smashOb=lv.smashes.map((m)=>{ if(m.kind==='gap') return null; if(m.kind==='beam') return m.lanes.map(l=>this.burn(l*LANE,m.s)); return m.lanes.map(l=>{ const g=this.single('ob_rubble',{x:l*LANE,s:m.s,ry:r()*6}); g.visible=false; return g; }); });
+    this.smashOb=lv.smashes.map((m)=>{ if(m.kind==='gap') return null; if(m.kind==='beam') return m.lanes.map(l=>this.burn(l*LANE,m.s)); return m.lanes.map(l=>{ const g=this.single(LV.storm&&m.s>700?'ob_rock':'ob_rubble',{x:l*LANE,s:m.s,ry:r()*6}); g.visible=false; return g; }); });
     this.topples=lv.topples.map(t=>{ const g=this.single('column_fall',{x:-t.side*0+t.side*4.9,s:t.s}); return g; });
     this.fist=this.single('fistarm',{s:0,y:0}); this.fist.traverse(o=>{ if(o.isMesh) o.material=this.M.arm; }); this.fist.visible=false;
   }
@@ -136,7 +136,7 @@ export class World{
     const m=new T.Mesh(g,this.lavaMat||=bendable(new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-12,polygonOffsetUnits:-300}))); m.position.set(0,0,-o.s); this.dyn(m,o.s,o.s); }
   single(name,{x=0,s=0,y=null,ry=0,sz=1}){ const g=new T.Group(); for(const q of geoOf(this.P[name])){ const m=new T.Mesh(q.g,this.M[this.mm(q.mat,s,name)]); m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; g.add(m); } g.position.set(x,y??groundY(s),-s); g.rotation.y=ry; g.scale.z=sz; g.userData={x,y:g.position.y,z:-s,ry}; this.group.add(g); return g; }
   dyn(m,s0,s1){ m.traverse(o=>{o.frustumCulled=false;}); this.group.add(m); (this.dyns||=[]).push({m,s0,s1}); }
-  update(s,t,armDown=true){ for(const q of this.meshes){ q.m.visible=q.s1>s-14&&q.s0<s+(LV.arm&&s>930?60:LV.id===3?205:235)&&(armDown||q.s0<929); q.m.castShadow=q.cs&&q.s0<s+34; } for(const q of this.dyns) q.m.visible=q.s1>s-14&&q.s0<s+150&&(armDown||q.s0<962); this.chev.offset.x=-t*1.6; if(this.waterN) this.waterN.offset.set(Math.sin(t*.4)*.05,-t*.42); if(this.fallTex) this.fallTex.offset.y=t*1.5; if(this.fireM) this.fireM.uniforms.uT.value=t; if(this.epi){ for(const o of this.group.children) o.visible=o===this.hand; return; } this.tick?.(s,t,this.dt); }
+  update(s,t,armDown=true){ for(const q of this.meshes){ q.m.visible=q.s1>s-14&&q.s0<s+(LV.arm&&s>930?60:LV.id===3?205:LV.storm&&s>404?(s>489?720:110):235)&&(armDown||q.s0<929); q.m.castShadow=q.cs&&q.s0<s+34; } for(const q of this.dyns) q.m.visible=q.s1>s-14&&q.s0<s+(LV.storm?210:150)&&(armDown||q.s0<962); this.chev.offset.x=-t*1.6; if(this.waterN) this.waterN.offset.set(Math.sin(t*.4)*.05,-t*.42); if(this.fallTex) this.fallTex.offset.y=t*1.5; if(this.fireM) this.fireM.uniforms.uT.value=t; if(this.epi){ for(const o of this.group.children) o.visible=o===this.hand; return; } this.tick?.(s,t,this.dt); }
 }
 
 let _soft; const softTex=()=>_soft||=canvasTex(64,64,(x)=>{ const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.4,'rgba(255,255,255,.45)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,64,64); });
