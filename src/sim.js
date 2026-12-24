@@ -13,7 +13,7 @@ export class Sim{
     this.stumble=0; this.wall=null; this.rope=null; this.dead=null; this.t=0; this.slow=1;
     if(keep){ this.score=this.snap.score; this.coins=this.snap.coins; this.falls++; }
     else { this.score=0; this.coins=0; this.falls=0; this.stumbles=0; this.perfects=0; }
-    this.flow=0; this.mult=1; this.maxMult=1; this.strikeT=0; this.lastLane=0; this.laneChangeS=-99;
+    this.flow=0; this.mult=1; this.maxMult=1; this.f=null; this.lastLane=0; this.laneChangeS=-99;
     this.ci=0; while(this.ci<this.lv.coins.length&&this.lv.coins[this.ci].s<this.s-2) this.ci++;
     for(const o of this.lv.obs) if(o.s1<this.s) o.done=true;
     for(const m of this.lv.smashes){ m.t=m.s<this.s?9:-1; }
@@ -26,7 +26,7 @@ export class Sim{
   input(d){
     if(this.dead||this.state==='win') return;
     this.on('input',d);
-    if(this.state==='strike'){ if(d==='U'&&this.strikeT>0&&this.strikePhase===0) this.doStrike(true); return; }
+    if(this.state==='fight'){ this.fightInput(d); return; }
     if(this.state==='rope'){ if(d==='U'||d==='T') this.releaseRope(); return; }
     if(this.state==='wall'){ if((d==='U'||(d==='L'&&this.wall.side>0)||(d==='R'&&this.wall.side<0))&&this.s>this.wall.s1-7) this.leaveWall(); return; }
     if(d==='L'||d==='R'){
@@ -65,18 +65,33 @@ export class Sim{
     if(this.stumble>0) return this.die('hit',o);
     this.stumble=3.5; this.stumbles++; this.flow=0; this.mult=1; this.xf=this.x; this.lane=this.lastLane; this.lt=0; o.done=true; this.on('stumble',o);
   }
-  doStrike(perfect){ this.strikePhase=1; this.strikeP=0; this.on('strike',perfect); if(perfect){ this.perfects++; this.addFlow(3,'Crystal strike',1000); } }
+  // ---------- the crystal fight ----------
+  startFight(){ this.state='fight'; this.f={phase:'approach',t:0,hp:100,cd:0,next:null,combo:0,punch:0,hits:0,waves:[72,38],back:0,total:0,taken:0}; this.fs=this.s; this.on('fightStart'); }
+  fightInput(d){ const f=this.f; 
+    if(f.phase==='finish'){ if(f.t>.35&&(d==='U'||d==='T')) this.finalKick(true); return; }
+    if(d==='U'&&f.phase==='wave'){ if(this.h<=0){ this.vy=11.5; this.h=.02; f.air=true; this.on('jump'); } return; }
+    if(f.phase!=='beat') return; f.next=d; f.nextT=.28; if(f.cd<=0) this.strike(); }
+  strike(){ const f=this.f, d=f.next; f.next=null; const kick=d!=='T'; const power=kick?8:4; f.cd=kick?.40:.19; f.combo++; f.hits++; f.since=0; f.punch++; f.hp=Math.max(0,f.hp-power*(f.combo>=8?1.35:1)); const p=(kick?90:40)*this.mult; this.score+=p; this.on('hit',{kick,dir:d,n:f.punch,combo:f.combo,hp:f.hp});
+    if(f.hp<=0){ f.phase='finish'; f.t=0; f.wait=.34; this.on('finishReady'); }
+    else if(f.waves.length&&f.hp<=f.waves[0]){ f.waves.shift(); f.phase='wave'; f.t=0; f.wait=.25; f.air=false; f.judged=false; this.on('wave'); } }
+  finalKick(perfect){ const f=this.f; if(f.phase!=='finish') return; f.phase='kick'; f.t=0; f.k0=this.s; this.h=0; this.on('finalKick',perfect); if(perfect){ this.perfects++; this.addFlow(3,'Final kick',1500); } }
+  stepFight(dt){ const f=this.f, HOME=CRYSTAL_S-2.35; f.t+=dt; f.total+=dt; this.x+=(0-this.x)*Math.min(1,dt*9); if(f.cd>0) f.cd-=dt; if(f.next){ f.nextT-=dt; if(f.cd<=0&&f.phase==='beat') this.strike(); else if(f.nextT<=0) f.next=null; }
+    f.since=(f.since||0)+dt; if(f.since>1.1&&f.combo){ f.combo=0; this.on('comboEnd'); }
+    if(this.h>0){ this.vy-=34*dt; this.h+=this.vy*dt; if(this.h<=0){ this.h=0; this.vy=0; this.on('land',.6); } }
+    if(f.phase==='approach'){ const p=Math.min(1,f.t/.75), e=1-(1-p)*(1-p); this.s=this.fs+(HOME-this.fs)*e; if(p>=1){ f.phase='beat'; f.t=0; this.on('fightGo'); } }
+    else if(f.phase==='wave'){ // charge 1.15 s, then a ring rolls out along the ground
+      const T=1.15; if(f.t>T&&!f.rolled){ f.rolled=true; this.on('waveOut'); }
+      if(f.t>T+.10&&!f.judged){ if(this.h>.32) { f.judged=true; this.on('dodge'); this.addFlow(1,'Dodged',300); } else if(f.t>T+.17){ f.judged=true; f.back=1; f.taken++; f.combo=0; f.hp=Math.min(100,f.hp+7); this.flow=0; this.mult=1; this.on('knocked'); } }
+      if(f.t>T+.55){ f.phase=f.back?'return':'beat'; f.t=0; f.rolled=false; if(!f.back) this.on('fightGo'); } }
+    else if(f.phase==='return'){ if(f.t>.55){ f.phase='beat'; f.t=0; f.back=0; this.on('fightGo'); } }
+    if(f.phase==='wave'&&f.back) this.s=HOME-3.6*Math.min(1,(f.t-1.3)/.3); else if(f.phase==='return') this.s=HOME-3.6*(1-Math.min(1,f.t/.5));
+    if(f.phase==='finish'){ const p=Math.min(1,Math.max(0,(f.t-.12)/.38)); this.s=HOME-5.2*p; this.h=p<1?Math.sin(p*Math.PI)*1.1:0; if(f.t>2.6) this.finalKick(false); }
+    if(f.phase==='kick'){ const p=Math.min(1,f.t/.52); this.s=f.k0+(CRYSTAL_S-1.5-f.k0)*Math.pow(p,1.25); this.h=Math.sin(Math.min(1,p*.9)*Math.PI*.78)*2.5; if(p>=1){ this.state='win'; this.on('win'); } } }
   step(dt){
     this.t+=dt;
     if(this.dead||this.state==='win') return;
     this.runT+=dt; if(this.bufT>0){ this.bufT-=dt; if(this.bufT<=0) this.buf=null; } if(this.stumble>0) this.stumble-=dt;
-    // --- the final strike
-    if(this.state==='strike'){
-      this.strikeT+=dt;
-      if(this.strikePhase===0){ this.s+=3.2*dt; this.x+=(0-this.x)*Math.min(1,dt*8); if(this.strikeT>1.7) this.doStrike(false); }
-      else { this.strikeP=Math.min(1,this.strikeP+dt/0.5); const p=this.strikeP; if(p===dt/0.5) this.strikeS=this.s; this.s=this.strikeS+(CRYSTAL_S-1.6-this.strikeS)*p; this.h=Math.sin(p*Math.PI*0.62)*3.0; if(p>=1){ this.state='win'; this.on('win'); } }
-      return;
-    }
+    if(this.state==='fight') return this.stepFight(dt);
     // --- speed
     const top=this.s>ARM_S?15.8:13+4.2*Math.min(1,Math.max(0,this.s)/880);
     this.v+=(top-this.v)*Math.min(1,dt*(this.runT<1.2?3.2:2)); if(this.stumble>3) this.v=Math.min(this.v,top*0.72);
@@ -139,7 +154,7 @@ export class Sim{
     if(this.nextCp<CHECKPOINTS.length&&this.s>CHECKPOINTS[this.nextCp]+3){ this.cp=this.nextCp++; this.snap={score:this.score,coins:this.coins}; this.on('checkpoint',this.cp); }
     for(const h of this.lv.hints) if(!h.done&&this.s>h.s){ h.done=true; this.on('hint',h); }
     if(this.armT<0&&this.s>911) { this.armT=0; this.on('armStart'); }
-    if(this.s>=STRIKE_S&&this.state!=='jump'){ this.state='strike'; this.strikeT=0; this.strikePhase=0; this.on('strikeReady'); }
+    if(this.s>=STRIKE_S&&this.state!=='jump'){ this.startFight(); }
   }
   // timers that must keep running even while the hero swings or runs on a wall
   tick(dt){ for(const m of this.lv.smashes) if(m.t>=0){ const b=m.t<1.0; m.t+=dt; if(b&&m.t>=1.0) this.on('smashHit',m); }
@@ -147,9 +162,9 @@ export class Sim{
     if(this.armT>=0){ const b=this.armT<1.55; this.armT+=dt; if(b&&this.armT>=1.55) this.on('armHit'); } }
 }
 // A robot player, used to test that the level is fair
-export function bot(sim,mem={}){
+const M={}; export function bot(sim,mem=M){
   if(sim.dead||sim.state==='win') return;
-  if(sim.state==='strike'){ if(sim.strikeT>0.5&&sim.strikePhase===0) sim.input('U'); return; }
+  if(sim.state==='fight'){ const f=sim.f; mem.k=(mem.k||0)+1; if(f.phase==='wave'&&f.t>.98&&!f.judged) sim.input('U'); else if(f.phase==='beat'&&mem.k%11===0) sim.input(mem.k%55===0?(mem.k%2?'L':'R'):'T'); else if(f.phase==='finish'&&f.t>.9) sim.input('U'); return; }
   if(sim.state==='rope'){ if(sim.ropeP>0.8) sim.input('U'); return; }
   if(sim.state==='wall') return;
   const v=sim.v,s=sim.s; let g=sim.lv.gaps.find(g=>!g.used&&g.s1>s&&g.s0-s<26);

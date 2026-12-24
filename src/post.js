@@ -1,0 +1,24 @@
+// The camera "film": glow around bright things, sun rays, and a warm-light / cool-shadow colour grade.
+import * as T from 'three';
+const VS='varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
+export class Post{
+  constructor(R){ this.R=R; this.cam=new T.OrthographicCamera(-1,1,1,-1,0,1); this.q=new T.Mesh(new T.PlaneGeometry(2,2)); this.q.frustumCulled=false; this.sc=new T.Scene(); this.sc.add(this.q); const M=(fs,u)=>new T.ShaderMaterial({vertexShader:VS,fragmentShader:'precision highp float; varying vec2 v; '+fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false}); const s=()=>({value:null}), v2=()=>({value:new T.Vector2()});
+    this.down=M(`uniform sampler2D t; uniform vec2 p; uniform float first; vec3 g(vec2 o){ return min(texture2D(t,v+o*p).rgb,vec3(24.)); } void main(){ vec3 c=(g(vec2(-1.,-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.,1.)))*.25; if(first>.5){ float l=max(c.r,max(c.g,c.b)); float k=smoothstep(.85,2.0,l); c*=k; } gl_FragColor=vec4(c,1.); }`,{t:s(),p:v2(),first:{value:0}});
+    this.up=M(`uniform sampler2D t,b; uniform vec2 p; uniform float k; void main(){ vec3 c=vec3(0.); c+=texture2D(t,v+p*vec2(-1.,-1.)).rgb+texture2D(t,v+p*vec2(1.,-1.)).rgb+texture2D(t,v+p*vec2(-1.,1.)).rgb+texture2D(t,v+p*vec2(1.,1.)).rgb; c+=2.*(texture2D(t,v+p*vec2(1.,0.)).rgb+texture2D(t,v+p*vec2(-1.,0.)).rgb+texture2D(t,v+p*vec2(0.,1.)).rgb+texture2D(t,v+p*vec2(0.,-1.)).rgb); c+=4.*texture2D(t,v).rgb; gl_FragColor=vec4(texture2D(b,v).rgb+c/16.*k,1.); }`,{t:s(),b:s(),p:v2(),k:{value:1}});
+    this.rays=M(`uniform sampler2D t; uniform vec2 sun; uniform float k; void main(){ vec2 d=(sun-v)*.052; vec2 u=v; vec3 c=vec3(0.); float w=1.; for(int i=0;i<16;i++){ u+=d; c+=min(texture2D(t,clamp(u,0.,1.)).rgb,vec3(3.))*w; w*=.90; } gl_FragColor=vec4(c*k*.085,1.); }`,{t:s(),sun:v2(),k:{value:1}});
+    this.out=M(`uniform sampler2D t,b,r; uniform float bloom,rays,flash,hurt,asp; uniform vec3 fc;
+      vec3 aces(vec3 c){ const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); c=A*c; vec3 a=c*(c+.0245786)-.000090537, d=c*(.983729*c+.4329510)+.238081; return clamp(B*(a/d),0.,1.); }
+      void main(){ vec2 q=v-.5; vec3 c=texture2D(t,v).rgb; if(hurt>.01){ vec2 o=q*hurt*.02; c.r=texture2D(t,v+o).r; c.b=texture2D(t,v-o).b; } c+=texture2D(b,v).rgb*bloom+texture2D(r,v).rgb*rays*vec3(1.,.80,.62);
+        c=aces(c*1.38); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.07); c+=mix(vec3(-.012,-.004,.030),vec3(.022,.008,-.020),smoothstep(.0,.75,l)); c=mix(c,c*c*(3.-2.*c),.12);
+        q.x*=mix(1.,asp,.35); float vg=smoothstep(.95,.30,length(q)); c*=mix(.80,1.,vg); c=mix(c,fc,flash);
+        c=clamp(c,0.,1.); c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.; gl_FragColor=vec4(c,1.); }`,{t:s(),b:s(),r:s(),bloom:{value:.62},rays:{value:1},flash:{value:0},hurt:{value:0},asp:{value:.5},fc:{value:new T.Color(1,1,1)}});
+    this.level=2; }
+  size(w,h){ this.free(); this.w=w; this.h=h; const o={type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false,generateMipmaps:false}; this.main=new T.WebGLRenderTarget(w,h,{...o,depthBuffer:true,samples:this.level>=1?4:0}); this.d=[]; this.u=[]; let a=w,b=h; for(let i=0;i<5;i++){ a=Math.max(2,a>>1); b=Math.max(2,b>>1); this.d.push(new T.WebGLRenderTarget(a,b,o)); if(i<4) this.u.push(new T.WebGLRenderTarget(a,b,o)); } this.r=new T.WebGLRenderTarget(Math.max(2,w>>3),Math.max(2,h>>3),o); this.out.uniforms.asp.value=w/h; }
+  free(){ if(this.main) for(const x of [this.main,this.r,...this.d,...this.u]) x.dispose(); }
+  pass(m,to){ this.q.material=m; this.R.setRenderTarget(to); this.R.render(this.sc,this.cam); }
+  render(scene,cam,sun,sunK){ const R=this.R, ac=R.autoClear; R.setRenderTarget(this.main); R.render(scene,cam); const inf={calls:R.info.render.calls,triangles:R.info.render.triangles}; this.info=inf; R.shadowMap.autoUpdate=false; const S=R.shadowMap.needsUpdate;
+    let src=this.main; this.d.forEach((t,i)=>{ const u=this.down.uniforms; u.t.value=src.texture; u.p.value.set(1/src.width,1/src.height); u.first.value=i===0?1:0; this.pass(this.down,t); src=t; });
+    let low=this.d[4]; for(let i=3;i>=0;i--){ const u=this.up.uniforms; u.t.value=low.texture; u.b.value=this.d[i].texture; u.p.value.set(1/low.width,1/low.height); u.k.value=.92; this.pass(this.up,this.u[i]); low=this.u[i]; }
+    this.rays.uniforms.t.value=this.d[2].texture; this.rays.uniforms.sun.value.copy(sun); this.rays.uniforms.k.value=sunK; this.pass(this.rays,this.r);
+    const u=this.out.uniforms; u.t.value=this.main.texture; u.b.value=this.u[0].texture; u.r.value=this.r.texture; this.pass(this.out,null); R.shadowMap.autoUpdate=true; R.autoClear=ac; }
+}

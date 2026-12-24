@@ -1,7 +1,7 @@
 // Drawing basics: renderer, stone materials, the gentle bend of the world, sky.
 import * as T from 'three';
 export const bend={ uK:{value:new T.Vector2(0,-0.0005)}, uP:{value:new T.Vector3()}, uG:{value:0} };
-export const FOG=new T.Color('#d29455');
+export const FOG=new T.Color('#d98d72');
 // Every city material is bent a little with distance, so the road curves like a real street
 export function bendable(m,{fog=1,fade=true}={}){
   m.onBeforeCompile=sh=>{ sh.uniforms.uK=bend.uK; sh.uniforms.uP=bend.uP;
@@ -21,29 +21,34 @@ export function bendable(m,{fog=1,fade=true}={}){
 export function noBendFog(m,fog){ m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <fog_vertex>',`#ifdef USE_FOG\n vFogDepth=-mvPosition.z*${fog.toFixed(3)};\n#endif`); }; m.customProgramCacheKey=()=>'nb'+fog; return m; }
 export function bendAt(z){ const bd=Math.max(0,bend.uP.value.z-z-6), q=bd<150?bd*bd:22500+300*(bd-150); return [bend.uK.value.x*q,bend.uK.value.y*q]; }
 export function makeRenderer(canvas){
-  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',stencil:false});
-  r.toneMapping=T.ACESFilmicToneMapping; r.toneMappingExposure=1.12; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap; return r; }
+  const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});
+  r.toneMapping=T.NoToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap; return r; }
 export async function loadTextures(onStep){
-  const L=new T.TextureLoader(), t={}; const list={paving:1,wall:1,facade:1,lavarock:1,paving_n:0,wall_n:0,facade_n:0,lavarock_n:0,lavarock_e:1,sky:1};
-  await Promise.all(Object.entries(list).map(async([n,c])=>{ const x=await L.loadAsync(`/tex/${n}.jpg`); x.wrapS=x.wrapT=T.RepeatWrapping; x.anisotropy=4; if(c) x.colorSpace=T.SRGBColorSpace; t[n]=x; onStep(); })); return t; }
+  const L=new T.TextureLoader(), t={}; const list={paving:1,wall:1,facade:1,lavarock:1,paving_n:0,wall_n:0,facade_n:0,lavarock_n:0,lavarock_e:1,sky:1,ground:1,ground_n:0,facade_e:1,banner:1,valley:1,ivy:2,palm:2};
+  await Promise.all(Object.entries(list).map(async([n,c])=>{ const x=await L.loadAsync(`/tex/${n}.${c===2?'webp':'jpg'}`); x.wrapS=x.wrapT=T.RepeatWrapping; x.anisotropy=4; if(c) x.colorSpace=T.SRGBColorSpace; t[n]=x; onStep(); })); return t; }
+let _st; function stripes(){ return _st||=canvasTex(512,512,(x)=>{ const C=[['#c8323c','#f6e3c2'],['#127f86','#f6e3c2'],['#e39a1c','#7a1f4a'],['#5b2a8c','#f0c04a']]; for(let k=0;k<4;k++){ for(let i=0;i<4;i++){ x.fillStyle=C[k][i%2]; x.fillRect(k*128+i*32,0,32,256); } for(let i=0;i<16;i++){ x.fillStyle=C[k>1?3:k][i%2]; if(k<2) x.fillRect(i*32,256+k*0,0,0); } } for(let i=0;i<16;i++){ x.fillStyle=i%2?'#f6e3c2':'#c8323c'; x.fillRect(i*32,256,32,128); x.fillStyle=i%2?'#f6e3c2':'#127f86'; x.fillRect(i*32,384,32,128); } }); }
 export function makeMaterials(t){
   const S=(o)=>new T.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:0,...o}); const n=k=>new T.Vector2(k,k);
   return {
-    paving:bendable(S({map:t.paving,normalMap:t.paving_n,normalScale:n(1.1),color:'#e8cfae'})),
-    wall:bendable(S({map:t.wall,normalMap:t.wall_n,normalScale:n(1.1),color:'#e3c39c'})),
-    facade:bendable(S({map:t.facade,normalMap:t.facade_n,normalScale:n(1.2),color:'#dcbb93'})),
+    paving:bendable(S({map:t.paving,normalMap:t.paving_n,normalScale:n(1.25),roughness:.82})),
+    ground:bendable(S({map:t.ground,normalMap:t.ground_n,normalScale:n(1.1),color:'#ffeeda'})),
+    wall:bendable(S({map:t.wall,normalMap:t.wall_n,normalScale:n(1.2),color:'#f1d8bd'})),
+    facade:bendable(S({map:t.facade,normalMap:t.facade_n,normalScale:n(1.2),color:'#ffe6cf',emissiveMap:t.facade_e,emissive:'#ff9a3c',emissiveIntensity:3.4})),
+    tile:bendable(S({color:'#14898f',roughness:.22,metalness:.15,envMapIntensity:1.2})), gold:bendable(S({color:'#e0a02c',roughness:.28,metalness:.85,envMapIntensity:1.4})),
+    pot:bendable(S({color:'#b4532e',roughness:.75})), fruit:bendable(S({color:'#f08a1c',roughness:.5})),
+    leaf:bendable(S({map:t.ivy,alphaTest:.45,side:T.DoubleSide,roughness:.75,emissiveMap:t.ivy,emissive:'#ffffff',emissiveIntensity:.16})), palm:bendable(S({map:t.palm,alphaTest:.4,side:T.DoubleSide,roughness:.7,emissiveMap:t.palm,emissive:'#d8ff9a',emissiveIntensity:.16})),
+    banner:bendable(S({map:t.banner,side:T.DoubleSide,roughness:.85,emissiveMap:t.banner,emissive:'#ffffff',emissiveIntensity:.22})), canopy:bendable(S({map:stripes(),side:T.DoubleSide,roughness:.85,emissiveMap:stripes(),emissive:'#ffffff',emissiveIntensity:.18})),
     lava:bendable(S({map:t.lavarock,normalMap:t.lavarock_n,normalScale:n(1.3),emissiveMap:t.lavarock_e,emissive:'#ff5a14',emissiveIntensity:1.6,color:new T.Color(1.6,1.4,1.2)})),
     arm:noBendFog(S({map:t.lavarock,normalMap:t.lavarock_n,normalScale:n(1.4),emissiveMap:t.lavarock_e,emissive:'#ff5a14',emissiveIntensity:1.5,color:new T.Color(1.75,1.5,1.25)}),.4),
-    wood:bendable(S({color:'#6b4526'})), dark:bendable(S({color:'#241812'})),
+    wood:bendable(S({color:'#7a4a28'})), dark:bendable(S({color:'#241812'})),
     cloth:bendable(S({color:'#1c6b54',side:T.DoubleSide,roughness:.85})),
-    crystal:new T.MeshStandardMaterial({color:'#3a0c86',emissive:'#5a14e0',emissiveIntensity:.62,roughness:.08,metalness:.25,flatShading:true}),
   }; }
 export function makeSky(t){
   const g=new T.SphereGeometry(1400,40,20,0,Math.PI*2,0,Math.PI*0.56); const uv=g.attributes.uv,p=g.attributes.position;
-  for(let i=0;i<uv.count;i++){ const x=p.getX(i),y=p.getY(i),z=p.getZ(i); const az=Math.atan2(x,-z)/Math.PI*180, el=Math.asin(y/1400)/Math.PI*180; uv.setXY(i,.5+az/110,Math.min(.995,.115+el/64)); }
+  for(let i=0;i<uv.count;i++){ const x=p.getX(i),y=p.getY(i),z=p.getZ(i); const az=Math.atan2(x,-z)/Math.PI*180, el=Math.asin(y/1400)/Math.PI*180; uv.setXY(i,.5+az/110,Math.min(.995,.10+el/64)); }
   // keep the seam behind the player clean
   const ix=g.index.array; const bad=[]; for(let i=0;i<ix.length;i+=3){ const u=[0,1,2].map(k=>uv.getX(ix[i+k])); if(Math.max(...u)-Math.min(...u)<1.5) bad.push(ix[i],ix[i+1],ix[i+2]); } g.setIndex(bad);
   const s=t.sky; s.wrapS=T.MirroredRepeatWrapping; s.wrapT=T.ClampToEdgeWrapping;
-  const m=new T.Mesh(g,new T.MeshBasicMaterial({map:s,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false})); m.renderOrder=-10; m.frustumCulled=false; return m; }
+  const m=new T.Mesh(g,new T.MeshBasicMaterial({map:s,side:T.BackSide,fog:false,depthWrite:false,color:new T.Color(1.45,1.38,1.42)})); m.renderOrder=-10; m.frustumCulled=false; return m; }
 export function canvasTex(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; return t; }
 export const softDot=()=>canvasTex(64,64,(x)=>{ const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,64,64); });

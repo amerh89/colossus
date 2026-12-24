@@ -18,5 +18,5 @@ async function go(inp,out,o){
   await d.transform(resample(),dedup(),prune(),meshopt({encoder:MeshoptEncoder,level:'medium'}));
   await io.write(out,d);
 }
-await go('hero-moves.glb','public/models/hero.glb',{size:{c:1024,n:1024,mr:512},more:['hero-moves-2.glb']});
+await go('hero-moves.glb','public/models/hero.glb',{size:{c:1024,n:1024,mr:512},more:['hero-moves-2.glb','hero-fight.glb']});
 await go('giant-moves.glb','public/models/giant.glb',{size:{c:1024,n:1024,mr:512},lava:true});

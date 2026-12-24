@@ -8,9 +8,9 @@ MATS={}
 def mat(n):
     if n not in MATS: MATS[n]=bpy.data.materials.new(n)
     return MATS[n]
-SCALE={'wall':5.0,'facade':20.0,'paving':6.6,'lava':24.0,'wood':2.0,'cloth':3.0,'dark':5.0}
+SCALE={'wall':5.0,'facade':20.0,'paving':6.6,'lava':24.0,'wood':2.0,'cloth':3.0,'dark':5.0,'tile':3.0,'gold':2.0,'pot':1.5,'fruit':1.0,'palm':1.0,'leaf':1.0,'canopy':1.0,'banner':1.0,'ground':8.0}
 class P:
-    def __init__(s,name): s.name=name; s.bm=bmesh.new(); s.mats=[]; s.uvo={}; s.tube={}
+    def __init__(s,name): s.name=name; s.bm=bmesh.new(); s.mats=[]; s.uvo={}; s.tube={}; s.expl={}
     def mi(s,m):
         if m not in s.mats: s.mats.append(m)
         return s.mats.index(m)
@@ -34,6 +34,13 @@ class P:
             nf.material_index=i; s.uvo[nf]=off
             if axis: s.tube[nf]=axis
         b.free()
+    def card(s,rows,m,u0=0,u1=1,v0=0,v1=1):
+        # a bent sheet: rows of points from top to bottom, picture stretched over it
+        i=s.mi(m); V=[[s.bm.verts.new(q) for q in r] for r in rows]; n=len(rows)-1; k=len(rows[0])-1
+        uv=lambda a,b:(u0+(u1-u0)*b/k, v1+(v0-v1)*a/n)
+        for a in range(n):
+            for b in range(k):
+                f=s.bm.faces.new((V[a][b],V[a+1][b],V[a+1][b+1],V[a][b+1])); f.material_index=i; s.expl[f]=[uv(a,b),uv(a+1,b),uv(a+1,b+1),uv(a,b+1)]
     def cyl(s,c,r0,r1,h,n=12,m='wall',rot=None,jit=0,cuts=0):
         b=bmesh.new(); bmesh.ops.create_cone(b,cap_ends=True,segments=n,radius1=r0,radius2=r1,depth=h)
         bmesh.ops.rotate(b,verts=b.verts,matrix=Matrix.Rotation(-math.pi/2,3,'X'))
@@ -49,12 +56,15 @@ class P:
             if flat and v.co.y<-0.3*d[1]: v.co.y=-0.3*d[1]
         s.add(b,c,None,m)
     def done(s,smooth=False):
-        bmesh.ops.recalc_face_normals(s.bm,faces=s.bm.faces)
+        bmesh.ops.recalc_face_normals(s.bm,faces=[f for f in s.bm.faces if f not in s.expl])
         for f,ax in s.tube.items(): # open tubes: make sure the outside faces out
             f.normal_update(); c=f.calc_center_median()
             if f.normal.dot(c-ax(c))<0: f.normal_flip()
         uv=s.bm.loops.layers.uv.new('UVMap')
         for f in s.bm.faces:
+            if f in s.expl:
+                for l,q in zip(f.loops,s.expl[f]): l[uv].uv=q
+                f.smooth=True; continue
             n=f.normal; m=s.mats[f.material_index]; k=SCALE[m]; o=s.uvo.get(f,(0,0)); ax,ay,az=abs(n.x),abs(n.y),abs(n.z)
             for l in f.loops:
                 p=l.vert.co
@@ -87,7 +97,7 @@ def road(name,seed,broken0=False,broken1=False,under=True):
             if broken1: V[nz][i].co.z=-10-random.uniform(-0.15,0.35)
     for j in range(nz):
         for i in range(nx): b.faces.new((V[j][i],V[j][i+1],V[j+1][i+1],V[j+1][i]))
-    p.add(b,(0,0,0),None,'paving')
+    p.add(b,(0,0,0),None,'paving',axis=lambda c:Vector((c.x,c.y-5,c.z)))
     # kerbs of worn blocks
     for sd in(-1,1):
         z=0
@@ -138,6 +148,12 @@ def building(name,seed,w,h,d,floors=True,tower=False):
     # buttresses
     for z in (w/2-0.5,-w/2+0.5):
         hh=min(hs[0] if z>0 else hs[-1],h)*random.uniform(.55,.9); p.box((-0.3,hh/2,z),(1.1,hh,1.15),bev=.09); p.box((-0.35,hh+0.2,z),(1.5,0.5,1.5),bev=.08); p.box((-0.4,0.5,z),(1.6,1.0,1.6),bev=.1)
+    # wooden balconies
+    for i in range(n):
+        for f in range(1,int(hs[i]/4)):
+            if random.random()<.20:
+                z=w/2-cw*(i+0.5); y=f*4.0; p.box((-.65,y+.1,z),(1.3,.14,2.5),m='wood',bev=.02); p.box((-1.25,y+.62,z),(.07,.9,2.5),m='wood',bev=.01)
+                for q in(-1.2,1.2): p.box((-.65,y+.62,z+q),(1.2,.9,.07),m='wood',bev=.01); p.box((-.55,y-.35,z+q*.8),(1.0,.1,.12),m='wood',bev=.01,rot=eul(0,0,-.6))
     # rubble at the foot
     for i in range(5): 
         k=random.uniform(.5,1.4); p.box((-random.uniform(.2,1.3),k*.3,random.uniform(-w/2,w/2)),(k,k*.8,k*1.1),jit=.1,rot=eul(random.uniform(-.4,.4),random.uniform(0,3),random.uniform(-.4,.4)))
@@ -226,14 +242,78 @@ p=P('statue'); random.seed(35)
 p.box((0,1.2,0),(3.6,2.4,3.6),bev=.12); p.box((0,2.6,0),(4.1,.5,4.1),bev=.1); p.cyl((0,5.4,0),1.55,1.0,5.2,12); p.cyl((0,8.6,0),1.15,1.5,1.6,12); p.rock((0,10.7,0),(1.7,2.2,1.7),sub=2,rough=.1,seed=4); p.cyl((0,11.7,0),.85,1.0,.6,10)
 for sd in(-1,1): p.cyl((sd*1.5,7.2,.35),.42,.5,3.4,10,rot=eul(.25,0,sd*.16))
 p.box((0,5.6,1.25),(.45,6.6,.3),bev=.06); fin(p)
-# banner
-p=P('banner'); b=bmesh.new(); random.seed(36); N=8
-V=[[b.verts.new((.18*math.sin(j*.9+i),-j*.85,(i/2-1)*1.0)) for i in range(5)] for j in range(N+1)]
-for j in range(N):
-    for i in range(4):
-        if j==N-1 and i%2: continue
-        b.faces.new((V[j][i],V[j][i+1],V[j+1][i+1],V[j+1][i]))
-p.add(b,(-.55,0,0),None,'cloth'); p.box((-.35,.1,0),(.16,.16,2.6),m='wood',bev=.02); fin(p)
+# banner: hangs from a pole, front looks to -x (towards the road on the right side)
+p=P('banner'); random.seed(36); N=9
+p.card([[(-.55-.10*math.sin(j*.75)-.05*math.sin(i*1.6+j*.5),-j*.62-(0.28*(1-abs(i-3)/3) if j==N else 0),(i/3-1)*-.95) for i in range(7)] for j in range(N+1)],'banner')
+p.box((-.5,.06,0),(.12,.12,2.5),m='wood',bev=.02); p.box((-.25,.06,-1.0),(.5,.09,.09),m='wood',bev=.01); p.box((-.25,.06,1.0),(.5,.09,.09),m='wood',bev=.01)
+for k in(-1,1): p.rock((-.5,.06,k*1.3),(.22,.22,.22),m='gold',sub=1,rough=0)
+fin(p)
+# flowering ivy: one curtain 3.4 m wide, hangs in front of a wall that looks to -x
+def ivy(p,x,y,z,w,h,seed,flip=1):
+    r=random.Random(seed); u=r.choice([(0,1),(1,0)]); p.card([[(x-.10-.34*math.sin(min(1,a/2.2)*1.5)-.12*math.sin(b*1.9+a+seed),y+.25*(a==0)-h*a/5,z-flip*(b/5-.5)*w) for b in range(6)] for a in range(6)],'leaf',u[0],u[1])
+for k,(w,h) in enumerate([(3.6,3.8),(4.8,5.4),(2.6,2.8)]):
+    p=P('ivy_%s'%'abc'[k]); ivy(p,0,0,0,w,h,k); ivy(p,-.12,-.2,.4,w*.7,h*.75,k+5); fin(p)
+# palm tree
+def frond(p,o,a,up,L,w,droop,m='palm'):
+    d=Vector((math.cos(a),0,math.sin(a))); sd=Vector((-d.z,0,d.x)); rows=[]
+    for j in range(6):
+        t=1-j/5; q=Vector(o)+d*(L*t*(1-.18*t*droop))+Vector((0,up*t*L-droop*L*.62*t*t,0)); fold=.16*w
+        rows.append([q-sd*w/2-Vector((0,fold,0)),q,q+sd*w/2-Vector((0,fold,0))])
+    p.card(rows,m)
+def palm(name,seed,h):
+    random.seed(seed); p=P(name); x=0; lean=random.uniform(-.09,.09); n=int(h/.62)
+    for i in range(n):
+        y=i*.62; x=lean*y*y*.10; p.cyl((x,y+.31,0),.27-.010*i*.62,.21-.009*i*.62,.68,9,m='wood')
+    top=(x,n*.62,0)
+    for k in range(13): frond(p,top,k*2.4+random.uniform(-.2,.2),random.uniform(.25,.85),random.uniform(3.1,4.1),random.uniform(1.15,1.5),random.uniform(.9,1.5))
+    for k in range(6): a=k*1.05; p.rock((x+.3*math.cos(a),n*.62-.35,.3*math.sin(a)),(.3,.38,.3),m='fruit',sub=1,rough=.05)
+    return fin(p)
+palm('palm_a',1,7.4); palm('palm_b',2,9.6)
+p=P('pot_plant'); random.seed(3); p.cyl((0,.35,0),.30,.46,.7,12,m='pot'); p.cyl((0,.74,0),.52,.52,.12,12,m='pot')
+for k in range(9): frond(p,(0,.75,0),k*2.4,random.uniform(.7,1.4),random.uniform(.9,1.5),.5,random.uniform(.6,1.2))
+fin(p)
+# market stall: opens towards the road (-x)
+for k in range(2):
+    random.seed(60+k); p=P('stall_%s'%'ab'[k])
+    for x in(-1.0,1.0):
+        for z in(-1.7,1.7): p.box((x,1.25+.18*x,z),(.12,2.5+.36*x,.12),m='wood',bev=.015)
+    R=[[(1.15-2.7*a/5, 2.92-.62*a/5-.10*math.sin(a*1.2)-.07*math.sin(b*math.pi/2),2.0-4.0*b/8) for b in range(9)] for a in range(6)]; R.append([(q[0]-.02,q[1]-.34-(.12 if i%2 else 0),q[2]) for i,q in enumerate(R[-1])]); p.card(R,'canopy',0,1,.27 if k==0 else .02,.48 if k==0 else .23)
+    p.box((-.5,.82,0),(1.2,.1,3.3),m='wood',bev=.02); p.box((-.5,.4,0),(1.0,.8,3.0),m='wood',bev=.02)
+    for i in range(3):
+        z=-1.05+i*1.05; p.box((-.55,.96,z),(.85,.2,.85),m='wood',bev=.02)
+        for j in range(12): p.rock((-.55+random.uniform(-.32,.32),1.1+random.uniform(0,.14),z+random.uniform(-.32,.32)),(.21,.21,.21),m=['fruit','pot','tile'][(i+k)%3],sub=1,rough=.03)
+    p.cyl((-.9,.35,2.3),.25,.38,.7,10,m='pot'); p.cyl((-.4,.28,2.6),.2,.3,.55,10,m='tile'); p.box((.5,.4,-2.3),(.8,.8,.8),m='wood',bev=.03,rot=eul(0,.4,0)); fin(p)
+# fire bowl on a pedestal. The fire itself is drawn by the game at 1.95 m
+p=P('brazier'); p.box((0,.2,0),(1.0,.4,1.0),bev=.06); p.cyl((0,.85,0),.24,.3,1.0,10); p.cyl((0,1.5,0),.3,.68,.42,14,m='gold'); p.cyl((0,1.74,0),.72,.72,.09,14,m='gold'); p.cyl((0,1.76,0),.6,.6,.08,12,m='lava'); fin(p)
+# turquoise dome for the roofs
+def dome(name,r):
+    p=P(name); p.cyl((0,r*.35,0),r*1.02,r*1.0,r*.7,16); p.cyl((0,r*.74,0),r*1.1,r*1.1,r*.12,16); n=7; prev=None
+    b=bmesh.new(); rows=[]; seg=18
+    for j in range(n+1):
+        t=j/n; y=r*.8+r*1.25*math.sin(t*math.pi/2); q=r*1.04*math.cos(t*math.pi/2)**.8*(1+.10*math.sin(t*math.pi)); rows.append([b.verts.new((q*math.cos(2*math.pi*i/seg),y,q*math.sin(2*math.pi*i/seg))) for i in range(seg)] if j<n else [b.verts.new((0,y,0))])
+    for j in range(n):
+        for i in range(seg):
+            k=(i+1)%seg; b.faces.new((rows[j][i],rows[j+1][i],rows[j+1][k],rows[j][k]) if j<n-1 else (rows[j][i],rows[j+1][0],rows[j][k]))
+    p.add(b,(0,0,0),None,'tile'); p.cyl((0,r*2.35,0),.05*r,.03*r,r*.7,6,m='gold'); p.rock((0,r*2.2,0),(r*.22,)*3,m='gold',sub=1,rough=0); return fin(p)
+dome('dome_a',3.0); dome('dome_b',4.4)
+# high arch between two houses, over the street, with flowers hanging from it
+p=P('street_arch'); random.seed(70)
+for sd in(-1,1): p.box((sd*7.4,5.2,0),(2.0,10.4,2.4),bev=.1); p.box((sd*7.4,.5,0),(2.5,1.0,2.9),bev=.1); p.box((sd*7.0,7.6,0),(1.6,.5,2.7),bev=.08)
+for i in range(13):
+    a=math.pi*(i+.5)/13; p.box((6.7*math.cos(a),7.9+3.0*math.sin(a),0),(1.0,1.75,2.2),rot=eul(0,0,(a-math.pi/2)),bev=.07,jit=.02)
+p.box((0,11.9,0),(15.0,1.0,2.2),bev=.09,jit=.03); p.box((0,12.55,0),(15.6,.35,2.7),bev=.07); p.box((0,12.25,1.13),(14.6,.32,.08),m='tile',bev=0)
+for x in(-6,-3.4,-.6,2.7,5.6): p.box((x,13.1,0),(random.uniform(1,1.6),.9,1.7),bev=.08,jit=.05)
+r=random.Random(5)
+for x,w,h in((-5.0,3.6,3.6),(-1.6,3.0,2.4),(2.2,3.6,3.0),(5.2,3.2,4.2)):
+    p.card([[(x+(b/4-.5)*w,12.7-h*a/5,1.25+.3*math.sin(min(1,a/2)*1.5)+.1*math.sin(b*2+x)) for b in range(5)] for a in range(6)],'leaf')
+fin(p)
+# rope with little flags across the street
+p=P('flags'); 
+for i in range(16):
+    t=(i+.5)/16; x=(t-.5)*15; y=-1.7*(1-(2*t-1)**2); 
+    if i<15: p.box((x+.47,y-.03*0,0),(.95,.03,.03),m='wood',bev=0,rot=eul(0,0,math.atan2(-1.7*(1-(2*(t+1/16)-1)**2)-y,.94)))
+    p.card([[(x-.32,y,0),(x+.32,y,0)],[(x-.05,y-.78,.12),(x+.05,y-.78,.12)]],'canopy',(i%4)*.25+.03,(i%4)*.25+.2,.55,.95)
+fin(p)
 # loose rubble for road sides
 for k in range(2):
     random.seed(40+k); p=P('debris_%s'%'ab'[k])
@@ -304,16 +384,34 @@ for i in range(4): p.rock((-3.0+i*2.0,2.3,3.4),(2.3,4.4,3.0),m='lava',sub=1,roug
 p.rock((4.3,3.0,1.6),(2.6,4.6,3.2),m='lava',sub=1,rough=.2,seed=99)
 fin(p)
 
-# ---------- crystal ----------
-p=P('crystal'); random.seed(50)
-def shard(c,h,r,rot):
-    b=bmesh.new(); n=6; bot=[b.verts.new((r*.55*math.cos(2*math.pi*i/n),-h*.35,r*.55*math.sin(2*math.pi*i/n))) for i in range(n)]; mid=[b.verts.new((r*math.cos(2*math.pi*i/n),h*.25,r*math.sin(2*math.pi*i/n))) for i in range(n)]; t=b.verts.new((0,h*.65,0)); bt=b.verts.new((0,-h*.45,0))
-    for i in range(n): j=(i+1)%n; b.faces.new((bot[i],bot[j],mid[j],mid[i])); b.faces.new((mid[i],mid[j],t)); b.faces.new((bot[j],bot[i],bt))
-    p.add(b,c,rot,'crystal')
+# ---------- crystal: every shard is its own piece, so they can break off one by one ----------
 SCALE['crystal']=3.0
-shard((0,3.0,0),7.5,1.35,None)
-for i in range(8): a=i*2.399; shard((1.5*math.cos(a),1.2+random.uniform(0,.8),1.5*math.sin(a)),random.uniform(2.6,4.6),random.uniform(.45,.75),eul(math.sin(a)*.55,0,-math.cos(a)*.55))
-fin(p)
+def gem(name,c,h,r,rot,seed,n=6):
+    R=random.Random(seed); p=P(name); b=bmesh.new(); ang=[2*math.pi*(i+R.uniform(-.16,.16))/n for i in range(n)]; rad=[r*R.uniform(.82,1.14) for _ in range(n)]
+    lv=[(-.12,.50,0),(.06,.80,0),(.27,1.0,0),(.50,.93,0),(.69,.74,0),(.84,.47,0)]; rows=[]
+    for k,(t,q,tw) in enumerate(lv):
+        rows.append([b.verts.new((rad[i]*q*math.cos(ang[i]+k*.10)*(1+R.uniform(-.10,.10)),h*t+(R.uniform(-.055,.055)*h if k>1 else 0),rad[i]*q*math.sin(ang[i]+k*.10)*(1+R.uniform(-.10,.10)))) for i in range(n)])
+    ox,oz=R.uniform(-.25,.25)*r,R.uniform(-.25,.25)*r; tip=[b.verts.new((ox-.16*r,h*1.0,oz)),b.verts.new((ox+.16*r,h*.965,oz+.05*r))]; bot=b.verts.new((0,-h*.2,0))
+    for k in range(len(lv)-1):
+        for i in range(n):
+            j=(i+1)%n; q=[rows[k][i],rows[k][j],rows[k+1][j],rows[k+1][i]]
+            if (i+k)%2: b.faces.new((q[0],q[1],q[2])); b.faces.new((q[0],q[2],q[3]))
+            else: b.faces.new((q[0],q[1],q[3])); b.faces.new((q[1],q[2],q[3]))
+    T=rows[-1]
+    for i in range(n):
+        j=(i+1)%n; near=tip[0] if (T[i].co+T[j].co).x<0 else tip[1]; b.faces.new((T[i],T[j],near))
+        k=(i+2)%n; nn=tip[0] if (T[j].co+T[k].co).x<0 else tip[1]
+        if nn is not near: b.faces.new((T[j],nn,near))
+        b.faces.new((rows[0][j],rows[0][i],bot))
+    p.add(b,c,rot,'crystal'); return fin(p)
+gem('gem_main',(0,-.1,0),8.4,1.5,eul(.03,0,-.05),4,6)
+R=random.Random(8)
+for i in range(13):
+    a=i*2.399+.4; d=1.05+.085*i; h=(5.2-.27*i)*R.uniform(.85,1.12); tl=.22+.05*i
+    if math.sin(a)>.25: a=-a+R.uniform(-.2,.2); d+=.35; tl+=.1   # keep the front open, that is where she fights
+    gem('gem_%d'%i,(d*math.cos(a),-.15,d*math.sin(a)),h,.62-.022*i+R.uniform(0,.12),eul(math.sin(a)*tl,0,-math.cos(a)*tl),20+i,6)
+for i in range(3): gem('gem_f%d'%i,((-1.75,1.55,.55)[i],-.15,(1.05,.95,1.35)[i]),(1.25,1.0,.55)[i],(.30,.26,.2)[i],eul((.35,.3,.5)[i],0,(.35,-.4,-.1)[i]),60+i,6)
+gem('gem_float',(0,-.42,0),1.0,.24,None,77,5)
 
 # ---------- soft shade baked into every piece ----------
 sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.device='CPU'
@@ -322,11 +420,11 @@ import time; t0=time.time()
 for o in objs: o.hide_render=True
 for o in objs:
     ca=o.data.color_attributes.new('Col','BYTE_COLOR','CORNER'); o.data.color_attributes.active_color=ca; o.data.color_attributes.render_color_index=0
-    if o.name in('crystal','banner','far_block','chunk'):
+    if o.name in('banner','far_block','chunk','flags') or o.name.startswith(('gem','ivy','palm','pot_')):
         for d in ca.data: d.color=(1,1,1,1)
         continue
     ground=None
-    if o.name.startswith(('ob_','house','column','colonnade','statue','debris','tower')):
+    if o.name.startswith(('ob_','house','column','colonnade','statue','debris','tower','stall','brazier','street')):
         me=bpy.data.meshes.new('g'); me.from_pydata([(-40,-40,0),(40,-40,0),(40,40,0),(-40,40,0)],[],[(0,1,2,3)]); ground=bpy.data.objects.new('g',me); sc.collection.objects.link(ground)
     o.hide_render=False; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
     w.light_settings.distance=6.0 if o.name.startswith(('arm','fistarm','house','tower')) else 2.5
