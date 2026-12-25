@@ -1,7 +1,7 @@
 // Puts the Blender pieces together into the level.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {LANE,WALL_X,LV,groundY,ropeOf,zipH,ZIP_HAND,CRYSTAL_S,buildLevel} from './level.js'; import {scene2,Sea} from './scene2.js'; import {scene3} from './scene3.js'; import {scene4} from './scene4.js'; import {scene5} from './scene5.js'; import {bendable,canvasTex,bend} from './gfx.js';
+import {LANE,WALL_X,LV,groundY,ropeOf,zipH,ZIP_HAND,CRYSTAL_S,buildLevel} from './level.js'; import {scene2,Sea} from './scene2.js'; import {scene3} from './scene3.js'; import {scene4} from './scene4.js'; import {scene5} from './scene5.js'; import {bendable,canvasTex,bend,stillRoad} from './gfx.js';
 const CH=40;
 function rng(s){ return ()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 export async function loadPieces(){ const P={}; for(const f of ['city','more','forge','body']) await loadInto(P,f); return P; }
@@ -16,7 +16,7 @@ export function geoOf(parts,{tint=1}={}){ // one piece as its own geometry list
 export const chevTex=()=>{ const c=canvasTex(128,128,(x)=>{ x.strokeStyle='#ffd27a'; x.lineWidth=17; x.lineJoin='round'; x.shadowColor='#ffb040'; x.shadowBlur=14; x.beginPath(); x.moveTo(38,18); x.lineTo(88,64); x.lineTo(38,110); x.stroke(); }); c.wrapS=c.wrapT=T.RepeatWrapping; return c; };
 export class World{
   constructor(P,M){
-    this.P=P; this.M=M; this.group=new T.Group(); this.buf={}; this.meshes=[]; this.obMeshes=new Map(); this.lv=buildLevel(); this.mm=m=>m; this.fires=[]; this.build(); }
+    this.P=P; this.M=M; this.group=new T.Group(); this.buf={}; this.meshes=[]; this.obMeshes=new Map(); this.lv=buildLevel(); this.mm=m=>m; this.fires=[]; stillRoad(); this.build(); }
   dispose(){ this.group.removeFromParent(); this.group.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); if(o.geometry) o.geometry.dispose(); const own=Object.values(this.M); for(const m of [].concat(o.material||[])) if(!own.includes(m)){ for(const k in m) if(m[k]?.isCanvasTexture) m[k].dispose(); for(const k in m.uniforms||{}) if(m.uniforms[k].value?.isCanvasTexture) m.uniforms[k].value.dispose(); m.dispose(); } }); for(const q of [this.wm,this.flowMat,this.lakeM]) if(q){ q.normalMap?.dispose(); q.dispose(); } }
   // place a piece: x,s = where, y = height, ry = turn, sc = scale, mir = mirror left/right, fit = follow road height
   put(name,{x=0,s=0,y=null,ry=0,sx=1,sy=1,sz=1,mir=false,fit=false,tint=1,key=null,uvShift=0}){

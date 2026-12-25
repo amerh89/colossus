@@ -1,5 +1,5 @@
 // The scenery of level 5: the storm above the clouds, the road he tears up, the chains, his back, his hands, lightning.
-import * as T from 'three'; import {groundY,zipH,LANE,LV,CRYSTAL_S} from './level.js'; import {bend,FOG,canvasTex,bendable,softDot} from './gfx.js'; import {geoOf} from './world.js';
+import * as T from 'three'; import {groundY,zipH,LANE,LV,CRYSTAL_S} from './level.js'; import {bend,FOG,canvasTex,bendable,softDot,stillRoad} from './gfx.js'; import {geoOf} from './world.js';
 // a sea of clouds, lit from inside by lightning
 class Clouds{ constructor(w){ const g=new T.PlaneGeometry(2600,2600,120,120); g.rotateX(-Math.PI/2); this.u={uT:{value:0},uK:bend.uK,uP:bend.uP,fc:{value:FOG},uFl:{value:new T.Vector4(0,0,0,0)},lo:{value:new T.Color('#2a1c5c')},mi:{value:new T.Color('#7a55b8')},hi:{value:new T.Color('#ffb9c8')},uSun:{value:new T.Vector3(.35,.3,-1).normalize()}};
     this.m=new T.Mesh(g,new T.ShaderMaterial({uniforms:this.u,vertexShader:`uniform vec2 uK; uniform vec3 uP; uniform float uT; varying vec3 w; varying float d,hh; float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -50,7 +50,7 @@ export function scene5(w,{r,lv,pick,cuts,roads,cutUp}){
   const N=46, sg=new T.BufferGeometry(); w.lp=new Float32Array(N*6); w.lq=Array.from({length:N},()=>new T.Vector3(r()*30-15,r()*30-15,r()*34-28)); const la=new Float32Array(N*8); for(let i=0;i<N;i++) la.set([1,1,1,0,1,1,1,1],i*8); sg.setAttribute('position',new T.BufferAttribute(w.lp,3)); sg.setAttribute('color',new T.BufferAttribute(la,4)); w.lines=new T.LineSegments(sg,new T.LineBasicMaterial({color:new T.Color(1.0,.85,1.35),vertexColors:true,transparent:true,opacity:.5,depthWrite:false,blending:T.AdditiveBlending,fog:false})); w.lines.frustumCulled=false; w.lines.renderOrder=7; w.group.add(w.lines);
   // --- the hand that catches her
   w.hand5=new T.Group(); for(const q of geoOf(P.hand)){ const m=new T.Mesh(q.g,M.arm); m.receiveShadow=true; m.frustumCulled=false; w.hand5.add(m); } w.hand5.visible=false; w.group.add(w.hand5);
-  w.reset=()=>{ w.epi=false; w.dawn=0; w.hand5.visible=false; for(const q of w.sweeps) q.x=60; for(const q of w.sweeps) q.snd=q.dust=false; w.nextB=2; w.flashK=0; bend.uL.value.set(236,.22,246,.47); bend.uLk.value=1; sea.u.lo.value.set('#2a1c5c'); sea.u.mi.value.set('#7a55b8'); sea.u.hi.value.set('#ffb9c8'); for(const b of w.bolts) b.visible=false; w.lastP=null; }; w.reset();
+  w.reset=()=>{ w.epi=false; w.dawn=0; w.hand5.visible=false; for(const q of w.sweeps) q.x=60; for(const q of w.sweeps) q.snd=q.dust=false; w.nextB=2; w.flashK=0; stillRoad(); sea.u.lo.value.set('#2a1c5c'); sea.u.mi.value.set('#7a55b8'); sea.u.hi.value.set('#ffb9c8'); for(const b of w.bolts) b.visible=false; w.lastP=null; }; w.reset();
   const cp=new T.Vector3(), vel=new T.Vector3(), O=new T.Vector3();
   w.tick=(s,t,dt=.016)=>{ const sim=w.sim, cam=w.cam; if(!sim||!cam) return; const st=sim.state, c=sim.c, L=LV.lift;
     // the road goes up

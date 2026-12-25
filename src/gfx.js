@@ -1,6 +1,8 @@
 // Drawing basics: renderer, stone materials, the gentle bend of the world, sky.
 import * as T from 'three';
 export const bend={ uK:{value:new T.Vector2(0,-0.0005)}, uP:{value:new T.Vector3()}, uG:{value:0}, uL:{value:new T.Vector4(236,.22,246,.47)}, uLk:{value:1} };
+// Level 5 lifts its road into the sky (uL, uLk). The switch is shared by all levels, so every new level starts with a still road.
+export function stillRoad(){ bend.uL.value.set(236,.22,246,.47); bend.uLk.value=1; }
 export const FOG=new T.Color('#d98d72');
 // Every city material is bent a little with distance, so the road curves like a real street
 export function bendable(m,{fog=1,fade=true}={}){
